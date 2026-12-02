@@ -10,6 +10,12 @@ import '../pages/auth/login_page.dart';
 import '../pages/auth/password_pages.dart';
 import '../pages/auth/register_page.dart';
 import '../pages/auth/verify_email_page.dart';
+import '../pages/home/screens.dart';
+import '../pages/links/screens.dart';
+import '../pages/news/news_pages.dart';
+import '../pages/notifications_page.dart';
+import '../pages/professionals/screens.dart';
+import '../pages/profile/screens.dart';
 import '../pages/legal/legal_block.dart';
 import '../pages/system_pages.dart';
 import 'route_table.dart';
@@ -35,6 +41,13 @@ final Map<String, Widget Function(GoRouterState state)> kScreens = {
       ),
   '/termos': (_) => const LegalDocument.terms(),
   '/privacidade': (_) => const LegalDocument.privacy(),
+  '/notificacoes': (_) => const NotificationsPage(),
+  '/noticias': (_) => const NewsListPage(),
+  '/noticias/:id': (s) => NewsDetailPage(id: s.pathParameters['id']!),
+  ...homeScreens,
+  ...profileScreens,
+  ...linksScreens,
+  ...professionalsScreens,
 };
 
 /// Guarda de rota do `Routes.razor` + `RedirectToLogin`:

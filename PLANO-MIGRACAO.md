@@ -97,6 +97,10 @@ abrem o site, e no app o código é digitado.
 `/inicio` (painéis de aluno, personal, nutricionista e gestor, cupons, playlist), `/perfil`, `/configuracoes`,
 `/notificacoes`, `/vinculos`, `/meu-personal`, `/meu-nutricionista`, `/treino-e-dieta`, `/academias`, `/gestao`,
 `/pacientes`, `/profissionais`, `/profissionais/{id}/avaliacoes`, `/noticias`, `/noticias/{id}`.
+**Feito** (PR da F2), junto com o sino de notificações e os contadores do menu. `/academias` e `/gestao` seguem
+com o papel desligado, como no APP. Ficam para a F3: o card rico do treino de hoje (foto, tempo, mapa muscular), o
+card "Em andamento" e o desenho das anilhas na aba Conquistas do início; e o descarte do treino em andamento ao
+excluir a conta. "Baixar meus dados" abre a folha de compartilhar do celular; a foto de perfil vem só da galeria.
 
 ### F3 — Treino (a maior)
 `/treinos`, `/treinos/{id}`, `/treinar/{routineId}` (1.826 linhas: cronômetro, descanso, séries, circuitos,

@@ -3,6 +3,8 @@
 <plist version="1.0">
 <dict>
 	<!-- Libera HTTP só para endereços locais (a API de desenvolvimento no simulador). -->
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Escolha uma foto para o seu perfil.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

@@ -12,6 +12,7 @@ import 'package:clutch/pages/auth/auth_widgets.dart';
 import 'package:clutch/routing/route_table.dart';
 import 'package:clutch/routing/router.dart';
 import 'package:clutch/theme/theme_controller.dart';
+import 'package:clutch/widgets/surfaces.dart';
 import 'package:clutch/widgets/birth_data_fields.dart';
 import 'package:clutch/widgets/form.dart';
 import 'package:clutch/widgets/pager.dart';
@@ -292,11 +293,12 @@ void main() {
     await tester.ensureVisible(find.text('Entrar').last);
     await tester.tap(find.text('Entrar').last);
     await tester.pumpAndSettle();
-    expect(find.text('Início'), findsOneWidget);
+    // O início real cumprimenta pelo primeiro nome (as demais chamadas dão 404 e somem em silêncio).
+    expect(find.textContaining('Olá, '), findsOneWidget);
     expect(store.stored?.refreshToken, 'R1');
 
     // Aluno abrindo uma tela só de personal: a página vira "Acesso negado", sem redirecionar.
-    GoRouter.of(tester.element(find.text('Início'))).go('/alunos');
+    GoRouter.of(tester.element(find.textContaining('Olá, '))).go('/alunos');
     await tester.pumpAndSettle();
     expect(find.text('Acesso negado'), findsOneWidget);
   });
@@ -318,4 +320,34 @@ void main() {
     expect(find.text('Atualizamos nossos termos'), findsNothing);
     expect(store.stored?.user.needsTermsAcceptance, isFalse);
   });
+
+  // Fumaça da F2: cada tela abre em 390 px em cada papel, com a API fora do ar (404 em
+  // tudo), sem estouro de layout nem exceção. Cobre os estados de erro e vazio.
+  for (final role in ['student', 'personal', 'nutritionist', 'admin']) {
+    testWidgets('telas da F2 abrem sem erro como $role', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = MemorySessionStore()..stored = StoredSession('A1', 'R1', _user(role));
+      await _pumpApp(tester, store, MockClient((_) async => http.Response('', 404)));
+      for (final path in [
+        '/inicio', '/perfil', '/configuracoes', '/notificacoes', '/vinculos', '/meu-personal',
+        '/meu-nutricionista', '/treino-e-dieta', '/pacientes', '/profissionais', '/profissionais/ranking',
+        '/profissionais/22222222-2222-2222-2222-222222222222/avaliacoes', '/noticias',
+        '/noticias/33333333-3333-3333-3333-333333333333',
+      ]) {
+        GoRouter.of(tester.element(find.byType(Scaffold).first)).go(path);
+        // pump com tempo, não pumpAndSettle: o carrossel de cupons e o Skeleton animam sem fim.
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 400));
+        }
+        expect(tester.takeException(), isNull, reason: '$role em $path');
+        // Com a API fora do ar nenhuma tela fica presa no "Carregando" sem dizer o erro
+        // (o Perfil mostra o erro com o Skeleton embaixo, igual ao APP).
+        if (find.bySemanticsLabel('Carregando').evaluate().isNotEmpty) {
+          expect(find.byType(AlertBox), findsWidgets, reason: '$role preso em $path');
+        }
+      }
+    });
+  }
 }

@@ -35,9 +35,13 @@ enum AlertKind { error, info, success }
 /// `.auth-error` / `.auth-info` / `.auth-success`: aviso em bloco com linha de 1 px.
 /// Erro é anunciado ao leitor de tela, como o `role="alert"` do APP.
 class AlertBox extends StatelessWidget {
-  const AlertBox(this.message, {super.key, this.kind = AlertKind.error});
+  const AlertBox(String this.message, {super.key, this.kind = AlertKind.error}) : span = null;
 
-  final String message;
+  /// Aviso com trecho em negrito ou link (`<strong>` dentro do `.auth-info`).
+  const AlertBox.rich(InlineSpan this.span, {super.key, this.kind = AlertKind.error}) : message = null;
+
+  final String? message;
+  final InlineSpan? span;
   final AlertKind kind;
 
   @override
@@ -57,7 +61,7 @@ class AlertBox extends StatelessWidget {
           border: Border.all(color: line),
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Text(message, style: TextStyle(color: fg, fontSize: 14.4)),
+        child: Text.rich(span ?? TextSpan(text: message), style: TextStyle(color: fg, fontSize: 14.4)),
       ),
     );
   }

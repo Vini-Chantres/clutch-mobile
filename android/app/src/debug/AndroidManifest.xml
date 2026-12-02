@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Só no debug: a API local responde em http://10.0.2.2:5096. Release exige HTTPS. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

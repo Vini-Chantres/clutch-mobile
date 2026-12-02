@@ -2,9 +2,15 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_state.dart';
+import '../auth/local_navigation.dart';
 import '../layout/auth_layout.dart';
 import '../layout/legal_layout.dart';
 import '../layout/main_shell.dart';
+import '../pages/auth/login_page.dart';
+import '../pages/auth/password_pages.dart';
+import '../pages/auth/register_page.dart';
+import '../pages/auth/verify_email_page.dart';
+import '../pages/legal/legal_block.dart';
 import '../pages/system_pages.dart';
 import 'route_table.dart';
 
@@ -16,6 +22,21 @@ final Map<String, AppPage> _byPattern = {
 
 AppPage? pageForPattern(String? pattern) => pattern == null ? null : _byPattern[pattern];
 
+/// Telas já portadas, pelo padrão da rota. As demais mostram a [PendingPage] da fase delas.
+final Map<String, Widget Function(GoRouterState state)> kScreens = {
+  '/login': (s) => LoginPage(returnUrl: s.uri.queryParameters['returnUrl'], conta: s.uri.queryParameters['conta']),
+  '/register': (s) => RegisterPage(invite: s.uri.queryParameters['invite']),
+  '/esqueci-minha-senha': (s) => ForgotPasswordPage(email: s.uri.queryParameters['email']),
+  '/reset-password': (s) => ResetPasswordPage(token: s.uri.queryParameters['token']),
+  '/verify-email': (s) => VerifyEmailPage(
+        email: s.uri.queryParameters['email']!,
+        sent: s.uri.queryParameters['sent']?.toLowerCase() == 'true',
+        code: s.uri.fragment.startsWith('code=') ? Uri.decodeComponent(s.uri.fragment.substring(5)) : null,
+      ),
+  '/termos': (_) => const LegalDocument.terms(),
+  '/privacidade': (_) => const LegalDocument.privacy(),
+};
+
 /// Guarda de rota do `Routes.razor` + `RedirectToLogin`:
 /// - página sem `[Authorize]` abre para todos;
 /// - sem login, vai para `/login?returnUrl=<rota pretendida, sem a barra>`;
@@ -23,6 +44,24 @@ AppPage? pageForPattern(String? pattern) => pattern == null ? null : _byPattern[
 /// `/` abre o início, como o `StartPath="/inicio"` do MAUI.
 String? guard(AuthState auth, {required String location, required String? pattern}) {
   if (location == '/' || location.isEmpty) return '/inicio';
+  final query = Uri.parse(location).queryParameters;
+  switch (pattern) {
+    // Quem já tem sessão (voltou ao login pelo menu) vai direto ao destino.
+    case '/login' when auth.isAuthenticated:
+      return localDestination(query['returnUrl']);
+    case '/register' when auth.isAuthenticated:
+      return '/inicio';
+    // Sem e-mail no contexto não há o que verificar; volta ao cadastro.
+    case '/verify-email' when (query['email'] ?? '').trim().isEmpty:
+      return '/register';
+    // Link curto do convite: só leva ao cadastro com o convite aplicado.
+    case '/c/:code':
+      final code = Uri.parse(location).pathSegments.last;
+      return Uri(path: '/register', queryParameters: {'invite': Uri.decodeComponent(code)}).toString();
+    // Login social não existe no app nativo (igual ao MAUI): o retorno cai no login.
+    case '/auth/external-callback':
+      return '/login';
+  }
   final page = pageForPattern(pattern);
   if (page == null || page.anonymous || auth.isAuthenticated) return null;
   final returnUrl = location.startsWith('/') ? location.substring(1) : location;
@@ -34,7 +73,12 @@ GoRouter buildRouter(AuthState auth) {
         path: path,
         pageBuilder: (context, state) {
           final role = auth.currentUser?.role;
-          final Widget body = page.allows(role) ? PendingPage(page: page) : const AccessDeniedPage();
+          final screen = kScreens[path];
+          final Widget body = !page.allows(role)
+              ? const AccessDeniedPage()
+              : screen != null
+                  ? screen(state)
+                  : PendingPage(page: page);
           final Widget child = switch (page.layout) {
             PageLayout.main => body,
             PageLayout.auth => AuthLayout(child: body),

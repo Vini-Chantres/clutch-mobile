@@ -1,0 +1,204 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../auth/auth_state.dart';
+import '../theme/motion.dart';
+import '../theme/tokens.dart';
+import '../widgets/brand_mark.dart';
+import 'nav_menu.dart';
+
+/// `MainLayout` no celular (≤ 640 px no APP): faixa de 56 com o lockup à esquerda e o
+/// botão do menu à direita; o menu abre como painel logo abaixo da faixa e fecha ao
+/// escolher um item. O conteúdo rola por baixo.
+class MainShell extends StatefulWidget {
+  const MainShell({super.key, required this.location, required this.child});
+
+  final String location;
+  final Widget child;
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  bool _menuOpen = false;
+
+  @override
+  void didUpdateWidget(MainShell old) {
+    super.didUpdateWidget(old);
+    // Navegou (inclusive pelo voltar do sistema): o menu fecha, como o clique no APP.
+    if (old.location != widget.location && _menuOpen) _menuOpen = false;
+  }
+
+  void _go(String href) {
+    setState(() => _menuOpen = false);
+    context.go(href);
+  }
+
+  // A F3 acrescenta aqui a pergunta do treino em andamento antes de sair.
+  void _logout() {
+    setState(() => _menuOpen = false);
+    context.read<AuthState>().clear();
+    context.go('/login');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final auth = context.watch<AuthState>();
+    final top = MediaQuery.paddingOf(context).top;
+
+    return PopScope(
+      // Voltar com o menu aberto fecha o menu primeiro (Jakob: o voltar desfaz o último gesto).
+      canPop: !_menuOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _menuOpen) setState(() => _menuOpen = false);
+      },
+      child: Scaffold(
+        backgroundColor: c.bg,
+        body: Column(
+          children: [
+            Container(
+              color: c.topbarBg,
+              padding: EdgeInsets.only(top: top),
+              child: SizedBox(
+                height: 56,
+                child: Row(
+                  children: [
+                    const SizedBox(width: AppSpace.x1),
+                    // O símbolo é o botão de abrir/fechar, como no APP; a palavra vai para o início.
+                    _BrandToggle(open: _menuOpen, onTap: () => setState(() => _menuOpen = !_menuOpen)),
+                    const SizedBox(width: AppSpace.x1),
+                    Semantics(
+                      link: true,
+                      label: 'CLUTCH, início',
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        onTap: () => _go('/inicio'),
+                        child: Text('CLUTCH',
+                            style: TextStyle(
+                                color: c.sidebarText, fontSize: 17.6, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+                      ),
+                    ),
+                    const Spacer(),
+                    _MenuToggler(open: _menuOpen, onTap: () => setState(() => _menuOpen = !_menuOpen)),
+                    const SizedBox(width: AppSpace.x2),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: Stack(
+                children: [
+                  Positioned.fill(child: widget.child),
+                  // Painel do menu por cima do conteúdo, preso à faixa.
+                  AnimatedSwitcher(
+                    duration: AppMotion.of(context, AppMotion.quick),
+                    switchInCurve: AppMotion.standard,
+                    transitionBuilder: (child, a) => SizeTransition(sizeFactor: a, alignment: Alignment.topCenter, child: child),
+                    child: _menuOpen
+                        ? Container(
+                            key: const ValueKey('menu'),
+                            color: c.sidebarBg,
+                            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height - 56 - top),
+                            child: NavMenuPanel(
+                              location: widget.location,
+                              role: auth.currentUser?.role,
+                              counters: const NavCounters(),
+                              onNavigate: _go,
+                              onLogout: _logout,
+                            ),
+                          )
+                        : const SizedBox.shrink(key: ValueKey('closed')),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BrandToggle extends StatelessWidget {
+  const _BrandToggle({required this.open, required this.onTap});
+
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        expanded: open,
+        label: open ? 'Esconder menu' : 'Mostrar menu',
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: const SizedBox(width: kMinTouch, height: kMinTouch, child: Center(child: BrandMark(size: 28))),
+        ),
+      );
+}
+
+/// `.navbar-toggler`: 56×40 com linha de 1 px e as três barras em areia.
+class _MenuToggler extends StatelessWidget {
+  const _MenuToggler({required this.open, required this.onTap});
+
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      expanded: open,
+      label: 'Menu de navegação',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          height: kMinTouch,
+          child: Center(
+            child: Container(
+              width: 56,
+              height: 40,
+              decoration: BoxDecoration(
+                color: c.topbarBg,
+                border: Border.all(color: c.border),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: CustomPaint(painter: _BarsPainter(c.brandLine)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BarsPainter extends CustomPainter {
+  _BarsPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // SVG do APP: viewBox 30, linhas em y 7/15/23 de x 4 a 26, desenhado em 28 px.
+    const s = 28 / 30;
+    final dx = (size.width - 28) / 2, dy = (size.height - 28) / 2;
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 2 * s
+      ..strokeCap = StrokeCap.round;
+    for (final y in [7.0, 15.0, 23.0]) {
+      canvas.drawLine(Offset(dx + 4 * s, dy + y * s), Offset(dx + 26 * s, dy + y * s), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarsPainter old) => old.color != color;
+}

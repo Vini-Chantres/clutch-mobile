@@ -1,0 +1,46 @@
+name: clutch
+description: "CLUTCH — app nativo (Android e iOS)."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.12.0
+  flutter_svg: ^2.5.1
+  go_router: ^18.1.5
+  provider: ^6.1.5
+  shared_preferences: ^2.5.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/icons/
+
+  # Fontes do APP (wwwroot/fonts), convertidas de woff2 para ttf: o Flutter não lê woff2.
+  # Mesmo recorte latino do site; o app roda offline, nada de fonte baixada.
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter-latin-400-normal.ttf
+          weight: 400
+        - asset: assets/fonts/inter-latin-700-normal.ttf
+          weight: 700
+        - asset: assets/fonts/inter-latin-800-normal.ttf
+          weight: 800
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/jetbrains-mono-latin-400-normal.ttf
+          weight: 400
+        - asset: assets/fonts/jetbrains-mono-latin-700-normal.ttf
+          weight: 700

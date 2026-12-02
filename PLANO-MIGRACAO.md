@@ -89,6 +89,9 @@ Páginas: `/login`, `/register`, `/esqueci-minha-senha`, `/reset-password`, `/ve
 `/termos`, `/privacidade`.
 **Testes:** o refresh concorrente faz uma única chamada; 401 sem refresh limpa a sessão; o envelope e as
 mensagens de erro saem iguais ao `ApiCall`.
+**Feito** (PR da F1). Fica para a F10: abrir no app os links dos e-mails (`/reset-password?token=`,
+`/verify-email#code=`, `/c/{Code}`), que exigem App Links/Universal Links no domínio. Até lá, esses links
+abrem o site, e no app o código é digitado.
 
 ### F2 — Início, perfil e vínculos
 `/inicio` (painéis de aluno, personal, nutricionista e gestor, cupons, playlist), `/perfil`, `/configuracoes`,

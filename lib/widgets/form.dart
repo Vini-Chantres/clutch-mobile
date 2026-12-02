@@ -29,6 +29,8 @@ class AppTextField extends StatelessWidget {
     this.suffix,
     this.focusNode,
     this.onTap,
+    this.error,
+    this.monoText = false,
   });
 
   final String? label;
@@ -51,10 +53,16 @@ class AppTextField extends StatelessWidget {
   final FocusNode? focusNode;
   final VoidCallback? onTap;
 
+  /// Mensagem de validação embaixo do campo (`ValidationMessage`).
+  final String? error;
+
+  /// Texto que é dado (código, telefone) sem filtrar só dígitos: só a fonte mono.
+  final bool monoText;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final isData = numeric || decimal;
+    final isData = numeric || decimal || monoText;
     final base = isData ? mono(context, size: 16) : TextStyle(fontSize: 16, color: c.text);
 
     OutlineInputBorder line(Color color) => OutlineInputBorder(
@@ -95,7 +103,8 @@ class AppTextField extends StatelessWidget {
         hintStyle: base.copyWith(color: c.textMuted),
         filled: true,
         // Desabilitado e somente leitura ganham o fundo elevado; só o desabilitado apaga o texto.
-        fillColor: enabled && !readOnly ? c.fieldBg : c.surface2,
+        // Somente leitura que abre um seletor ao tocar (data) continua com cara de campo.
+        fillColor: enabled && (!readOnly || onTap != null) ? c.fieldBg : c.surface2,
         counterText: '',
         suffixIcon: suffix,
         constraints: const BoxConstraints(minHeight: kMinTouch),
@@ -107,13 +116,13 @@ class AppTextField extends StatelessWidget {
       ),
     );
 
-    if (label == null) return field;
+    if (label == null && error == null) return field;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FieldLabel(label!),
-        const SizedBox(height: 6),
+        if (label != null) ...[FieldLabel(label!), const SizedBox(height: 6)],
         field,
+        if (error != null) FieldError(error!),
       ],
     );
   }
@@ -128,6 +137,81 @@ class FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Text(text, style: TextStyle(color: context.colors.textMuted, fontWeight: FontWeight.w600, fontSize: 14.4));
+}
+
+/// `.validation-message`: texto da regra que falhou, logo abaixo do campo.
+class FieldError extends StatelessWidget {
+  const FieldError(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(text, style: TextStyle(color: context.colors.text, fontSize: 13.6)),
+        ),
+      );
+}
+
+/// `<select class="form-control">`: mesmo desenho do campo, lista nativa ao tocar.
+class AppSelect<T> extends StatelessWidget {
+  const AppSelect({
+    super.key,
+    this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.error,
+  });
+
+  final String? label;
+  final T value;
+  final List<(T, String)> options;
+
+  /// `null` desabilita.
+  final ValueChanged<T>? onChanged;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final enabled = onChanged != null;
+    OutlineInputBorder line(Color color) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: color),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (label != null) ...[FieldLabel(label!), const SizedBox(height: 6)],
+        DropdownButtonFormField<T>(
+          initialValue: value,
+          isExpanded: true,
+          onChanged: enabled ? (v) => v == null ? null : onChanged!(v) : null,
+          dropdownColor: c.surface2,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          style: TextStyle(fontSize: 16, color: enabled ? c.text : c.textMuted, fontFamily: AppFonts.sans),
+          iconEnabledColor: c.text,
+          iconDisabledColor: c.textMuted,
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: enabled ? c.fieldBg : c.surface2,
+            constraints: const BoxConstraints(minHeight: kMinTouch),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            border: line(c.border),
+            enabledBorder: line(c.border),
+            disabledBorder: line(c.border),
+            focusedBorder: line(c.sand),
+          ),
+          items: [for (final (v, text) in options) DropdownMenuItem(value: v, child: Text(text))],
+        ),
+        if (error != null) FieldError(error!),
+      ],
+    );
+  }
 }
 
 /// Postel: lê "72,5", "72.5" ou " 72 " como número. `null` quando não é número.

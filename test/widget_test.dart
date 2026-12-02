@@ -1,18 +1,66 @@
+import 'dart:convert';
+
+import 'package:clutch/api/api_client.dart';
+import 'package:clutch/auth/auth_api.dart';
 import 'package:clutch/auth/auth_state.dart';
+import 'package:clutch/auth/local_navigation.dart';
+import 'package:clutch/auth/session_store.dart';
 import 'package:clutch/layout/nav_menu.dart';
 import 'package:clutch/main.dart';
 import 'package:clutch/models/history_period.dart';
+import 'package:clutch/pages/auth/auth_widgets.dart';
 import 'package:clutch/routing/route_table.dart';
 import 'package:clutch/routing/router.dart';
 import 'package:clutch/theme/theme_controller.dart';
+import 'package:clutch/widgets/birth_data_fields.dart';
 import 'package:clutch/widgets/form.dart';
 import 'package:clutch/widgets/pager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-AuthState _loggedAs(String role) =>
-    AuthState()..setUser(AuthUser(id: '1', email: 'a@a', username: 'a', role: role));
+final _base = Uri.parse('http://api.test/');
+
+AuthUser _user(String role, {bool needsTerms = false}) => AuthUser(
+    id: '11111111-1111-1111-1111-111111111111',
+    email: 'a@a',
+    username: 'a',
+    role: role,
+    needsTermsAcceptance: needsTerms);
+
+Future<AuthState> _loggedAs(String role) async {
+  final store = MemorySessionStore()..stored = StoredSession('A1', 'R1', _user(role));
+  final auth = AuthState(store);
+  await auth.initialize();
+  return auth;
+}
+
+AuthState _anon() => AuthState(MemorySessionStore());
+
+http.Response _json(Object body, [int status = 200]) =>
+    http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
+
+Map<String, Object?> _session(String access, String refresh) => {
+      'data': {'accessToken': access, 'refreshToken': refresh, 'expiresInSeconds': 900, 'user': _user('student').toJson()},
+    };
+
+/// Monta o app como o `main`, com a API falsa.
+Future<void> _pumpApp(WidgetTester tester, MemorySessionStore store, MockClient mock) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  final authApi = AuthApi(_base, mock);
+  final auth = AuthState(store, authApi);
+  await auth.initialize();
+  final billing = BillingGate();
+  final api = ApiClient(
+      baseUrl: _base, auth: auth, authApi: authApi, language: ExerciseLanguage(prefs), billing: billing, client: mock);
+  await tester.pumpWidget(
+      ClutchApp(auth: auth, theme: ThemeController(prefs), authApi: authApi, api: api, billing: billing));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   group('tabela de rotas', () {
@@ -40,14 +88,30 @@ void main() {
 
   group('guarda', () {
     test('sem login vai para o login com returnUrl sem a barra', () {
-      expect(guard(AuthState(), location: '/treinos/abc', pattern: '/treinos/:planId'),
-          '/login?returnUrl=treinos%2Fabc');
+      expect(guard(_anon(), location: '/treinos/abc', pattern: '/treinos/:planId'), '/login?returnUrl=treinos%2Fabc');
     });
 
-    test('anônima e logado passam; raiz abre o início', () {
-      expect(guard(AuthState(), location: '/termos', pattern: '/termos'), isNull);
-      expect(guard(_loggedAs(Roles.student), location: '/inicio', pattern: '/inicio'), isNull);
-      expect(guard(AuthState(), location: '/', pattern: '/'), '/inicio');
+    test('anônima e logado passam; raiz abre o início', () async {
+      expect(guard(_anon(), location: '/termos', pattern: '/termos'), isNull);
+      expect(guard(await _loggedAs(Roles.student), location: '/inicio', pattern: '/inicio'), isNull);
+      expect(guard(_anon(), location: '/', pattern: '/'), '/inicio');
+    });
+
+    test('logado no login vai ao returnUrl; convite curto abre o cadastro', () async {
+      final auth = await _loggedAs(Roles.student);
+      expect(guard(auth, location: '/login?returnUrl=treinos%2Fabc', pattern: '/login'), '/treinos/abc');
+      expect(guard(auth, location: '/register', pattern: '/register'), '/inicio');
+      expect(guard(_anon(), location: '/c/AB12', pattern: '/c/:code'), '/register?invite=AB12');
+      expect(guard(_anon(), location: '/verify-email', pattern: '/verify-email'), '/register');
+    });
+
+    test('returnUrl externo cai no início (LocalNavigation)', () {
+      expect(localDestination(null), '/inicio');
+      expect(localDestination('treinos/abc'), '/treinos/abc');
+      expect(localDestination('https://mal.com/x'), '/inicio');
+      expect(localDestination('//mal.com'), '/inicio');
+      expect(localDestination('%2F%2Fmal.com'), '/inicio');
+      expect(localDestination(r'\mal.com'), '/inicio');
     });
   });
 
@@ -95,30 +159,163 @@ void main() {
       expect(parseDecimal('abc'), isNull);
     });
 
+    test('e-mail segue o [EmailAddress] do .NET', () {
+      expect(Rules.email(''), 'Informe o e-mail.');
+      expect(Rules.email('a@b'), isNull);
+      expect(Rules.email('@b'), 'E-mail inválido.');
+      expect(Rules.email('a@b@c'), 'E-mail inválido.');
+    });
+
+    test('nascimento: obrigatório e idade de 5 a 100 anos', () {
+      final today = DateTime(2026, 12, 2);
+      expect(BirthDataFields.validate(null, 'male', today), 'Informe a data de nascimento.');
+      expect(BirthDataFields.validate(DateTime(2023, 1, 1), 'male', today), 'A idade deve ficar entre 5 e 100 anos.');
+      expect(BirthDataFields.validate(DateTime(2000, 1, 1), null, today), 'Informe o sexo.');
+      expect(BirthDataFields.ageOf(DateTime(2000, 12, 3), today), 25);
+      expect(BirthDataFields.ageOf(DateTime(2000, 12, 2), today), 26);
+    });
+
+    test('sessão guardada inválida é descartada', () {
+      expect(SecureSessionStore.decode('{}'), isNull);
+      expect(SecureSessionStore.decode('lixo'), isNull);
+      final ok = jsonEncode({'accessToken': 'a', 'refreshToken': 'r', 'user': _user('student').toJson()});
+      expect(SecureSessionStore.decode(ok)?.user.role, 'student');
+      final noRefresh = jsonEncode({'accessToken': 'a', 'refreshToken': null, 'user': _user('student').toJson()});
+      expect(SecureSessionStore.decode(noRefresh), isNull);
+    });
+
     test('paginação some com uma página', () {
       expect(Pager.totalPages(0, 20), 1);
       expect(Pager.totalPages(41, 20), 3);
     });
   });
 
-  testWidgets('sem login abre o login; papel sem permissão vê "Acesso negado"', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final auth = AuthState();
-    await auth.initialize();
-    await tester.pumpWidget(ClutchApp(auth: auth, theme: ThemeController(prefs)));
-    await tester.pumpAndSettle();
-    expect(find.text('Entrar'), findsOneWidget);
+  group('cliente da API', () {
+    Future<ApiClient> client(AuthState auth, MockClient mock, {BillingGate? billing}) async {
+      SharedPreferences.setMockInitialValues({});
+      return ApiClient(
+        baseUrl: _base,
+        auth: auth,
+        authApi: AuthApi(_base, mock),
+        language: ExerciseLanguage(await SharedPreferences.getInstance()),
+        billing: billing ?? BillingGate(),
+        client: mock,
+      );
+    }
 
-    await tester.ensureVisible(find.text('Entrar como aluno'));
-    await tester.tap(find.text('Entrar como aluno'));
+    test('401 em paralelo faz UM refresh e repete cada pedido com o token novo', () async {
+      final auth = await _loggedAs(Roles.student);
+      var refreshes = 0;
+      final mock = MockClient((req) async {
+        if (req.url.path == '/api/auth/refresh') {
+          refreshes++;
+          expect(jsonDecode(req.body), {'refreshToken': 'R1'});
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          return _json(_session('A2', 'R2'));
+        }
+        expect(req.headers['Accept-Language'], 'pt-BR');
+        return req.headers['Authorization'] == 'Bearer A2' ? _json({'data': 'ok'}) : http.Response('', 401);
+      });
+      final api = await client(auth, mock);
+      final results = await Future.wait([
+        api.call('GET', 'api/x', parse: (d) => d as String),
+        api.call('GET', 'api/y', parse: (d) => d as String),
+      ]);
+      expect(refreshes, 1);
+      expect(results.map((r) => r.value), ['ok', 'ok']);
+      expect(auth.refreshToken, 'R2');
+    });
+
+    test('refresh recusado encerra a sessão', () async {
+      final auth = await _loggedAs(Roles.student);
+      final mock = MockClient((req) async =>
+          req.url.path == '/api/auth/refresh' ? _json({'error': 'Sessão expirada.'}, 401) : http.Response('', 401));
+      final r = await (await client(auth, mock)).call('GET', 'api/x', parse: (d) => d);
+      expect(r.isSuccess, isFalse);
+      expect(auth.isAuthenticated, isFalse);
+    });
+
+    test('envelope: 204 é sucesso, erro lê { error }, 500 sem corpo usa o texto padrão', () async {
+      final auth = await _loggedAs(Roles.student);
+      final mock = MockClient((req) async => switch (req.url.path) {
+            '/api/vazio' => http.Response('', 204),
+            '/api/erro' => _json({'error': 'Plano não encontrado.'}, 400),
+            _ => http.Response('boom', 500),
+          });
+      final api = await client(auth, mock);
+      expect((await api.call('DELETE', 'api/vazio', parse: (d) => d)).isSuccess, isTrue);
+      expect((await api.call('GET', 'api/erro', parse: (d) => d)).error, 'Plano não encontrado.');
+      expect((await api.call('GET', 'api/500', parse: (d) => d)).error, 'Operação não permitida.');
+    });
+
+    test('402 avisa o BillingGate', () async {
+      final auth = await _loggedAs(Roles.personal);
+      final billing = BillingGate();
+      final events = <(String, String)>[];
+      billing.paymentRequired.listen(events.add);
+      final mock = MockClient((_) async => _json({'code': 'plan_limit', 'error': 'Limite do plano: x'}, 402));
+      await (await client(auth, mock, billing: billing)).call('POST', 'api/x', parse: (d) => d);
+      await Future<void>.delayed(Duration.zero);
+      expect(events, [('plan_limit', 'Limite do plano: x')]);
+    });
+
+    test('sem conexão vira a mensagem do APP', () async {
+      final auth = await _loggedAs(Roles.student);
+      final mock = MockClient((_) async => throw http.ClientException('offline'));
+      expect((await (await client(auth, mock)).call('GET', 'api/x', parse: (d) => d)).error,
+          'Não foi possível conectar ao servidor.');
+    });
+  });
+
+  testWidgets('login de verdade leva ao início; papel sem permissão vê "Acesso negado"', (tester) async {
+    final store = MemorySessionStore();
+    await _pumpApp(
+        tester,
+        store,
+        MockClient((req) async {
+          if (req.url.path != '/api/auth/login') return http.Response('', 404);
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          return body['password'] == 'certa'
+              ? _json(_session('A1', 'R1'))
+              : _json({'error': 'E-mail ou senha inválidos.'}, 401);
+        }));
+    expect(find.text('Acesse sua conta para gerenciar treinos.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(0), 'aluno@clutch.test');
+    await tester.enterText(find.byType(TextField).at(1), 'errada');
+    await tester.ensureVisible(find.text('Entrar').last);
+    await tester.tap(find.text('Entrar').last);
+    await tester.pumpAndSettle();
+    expect(find.text('E-mail ou senha inválidos.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).at(1), 'certa');
+    await tester.ensureVisible(find.text('Entrar').last);
+    await tester.tap(find.text('Entrar').last);
     await tester.pumpAndSettle();
     expect(find.text('Início'), findsOneWidget);
+    expect(store.stored?.refreshToken, 'R1');
 
     // Aluno abrindo uma tela só de personal: a página vira "Acesso negado", sem redirecionar.
     GoRouter.of(tester.element(find.text('Início'))).go('/alunos');
     await tester.pumpAndSettle();
     expect(find.text('Acesso negado'), findsOneWidget);
-    expect(find.text('Você não tem permissão para acessar esta página.'), findsOneWidget);
+  });
+
+  testWidgets('conta sem aceite dos Termos fica no portão até aceitar', (tester) async {
+    final store = MemorySessionStore()..stored = StoredSession('A1', 'R1', _user('student', needsTerms: true));
+    await _pumpApp(
+        tester,
+        store,
+        MockClient((req) async => req.url.path == '/api/auth/me/accept-terms'
+            ? _json({'data': _user('student').toJson()})
+            : http.Response('', 404)));
+    expect(find.text('Atualizamos nossos termos'), findsOneWidget);
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    await tester.tap(find.text('Aceitar e continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Atualizamos nossos termos'), findsNothing);
+    expect(store.stored?.user.needsTermsAcceptance, isFalse);
   });
 }

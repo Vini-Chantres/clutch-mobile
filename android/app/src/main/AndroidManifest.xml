@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- O app conversa com a API: sem isto o release não tem rede. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="clutch"
         android:name="${applicationName}"

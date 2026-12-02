@@ -1,9 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
-import '../auth/auth_state.dart';
 import '../routing/route_table.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
@@ -31,9 +28,6 @@ class PendingPage extends StatelessWidget {
             description: 'Esta tela chega na fase F${page.phase} do app nativo.',
           ),
         ),
-        // Só em debug, e só até a F1 trazer o login de verdade: entra com um papel para
-        // navegar pelo menu e pela guarda de rotas sem API.
-        if (kDebugMode && page.paths.first == '/login') const _DebugRolePicker(),
       ],
     );
     return page.layout == PageLayout.main
@@ -101,43 +95,4 @@ class NotFoundPage extends StatelessWidget {
           ),
         ),
       );
-}
-
-class _DebugRolePicker extends StatelessWidget {
-  const _DebugRolePicker();
-
-  static const _roles = {
-    Roles.student: 'aluno',
-    Roles.personal: 'personal',
-    Roles.nutritionist: 'nutricionista',
-    Roles.manager: 'gestor',
-    Roles.admin: 'admin',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpace.x2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const AlertBox('Somente em debug (F0): entrar sem API para testar o menu e a guarda.', kind: AlertKind.info),
-          for (final e in _roles.entries) ...[
-            const SizedBox(height: AppSpace.x1),
-            AppButton(
-              label: 'Entrar como ${e.value}',
-              expand: true,
-              onPressed: () {
-                context.read<AuthState>().setUser(
-                      AuthUser(id: 'debug-${e.key}', email: '${e.key}@debug', username: e.value, role: e.key),
-                    );
-                final returnUrl = GoRouterState.of(context).uri.queryParameters['returnUrl'];
-                context.go(returnUrl == null || returnUrl.isEmpty ? '/inicio' : '/$returnUrl');
-              },
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }

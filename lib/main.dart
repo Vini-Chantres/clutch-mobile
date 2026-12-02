@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api/api_client.dart';
+import 'api/notifications_api.dart';
 import 'app/env.dart';
 import 'auth/auth_api.dart';
 import 'auth/auth_state.dart';
@@ -66,6 +67,7 @@ class _ClutchAppState extends State<ClutchApp> {
         Provider.value(value: widget.authApi),
         Provider.value(value: widget.api),
         Provider.value(value: widget.billing),
+        ChangeNotifierProvider(create: (_) => NotificationState()),
       ],
       child: Consumer<ThemeController>(
         builder: (context, theme, _) => AnnotatedRegion<SystemUiOverlayStyle>(

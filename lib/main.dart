@@ -13,6 +13,8 @@ import 'auth/session_store.dart';
 import 'routing/router.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
+import 'training/active_workout_state.dart';
+import 'training/workout_draft.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +34,14 @@ Future<void> main() async {
     billing: billing,
   );
 
-  runApp(ClutchApp(auth: auth, theme: ThemeController(prefs), authApi: authApi, api: api, billing: billing));
+  runApp(ClutchApp(
+    auth: auth,
+    theme: ThemeController(prefs),
+    authApi: authApi,
+    api: api,
+    billing: billing,
+    workout: ActiveWorkoutState(PreferencesWorkoutDraftStore(prefs)),
+  ));
 }
 
 class ClutchApp extends StatefulWidget {
@@ -43,6 +52,7 @@ class ClutchApp extends StatefulWidget {
     required this.authApi,
     required this.api,
     required this.billing,
+    this.workout,
   });
 
   final AuthState auth;
@@ -51,12 +61,16 @@ class ClutchApp extends StatefulWidget {
   final ApiClient api;
   final BillingGate billing;
 
+  /// Treino em andamento. Nulo (testes) = rascunho só em memória.
+  final ActiveWorkoutState? workout;
+
   @override
   State<ClutchApp> createState() => _ClutchAppState();
 }
 
 class _ClutchAppState extends State<ClutchApp> {
   late final GoRouter _router = buildRouter(widget.auth);
+  late final ActiveWorkoutState _workout = widget.workout ?? ActiveWorkoutState(MemoryWorkoutDraftStore());
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +82,7 @@ class _ClutchAppState extends State<ClutchApp> {
         Provider.value(value: widget.api),
         Provider.value(value: widget.billing),
         ChangeNotifierProvider(create: (_) => NotificationState()),
+        ChangeNotifierProvider.value(value: _workout),
       ],
       child: Consumer<ThemeController>(
         builder: (context, theme, _) => AnnotatedRegion<SystemUiOverlayStyle>(

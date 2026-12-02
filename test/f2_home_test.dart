@@ -7,7 +7,7 @@ import 'package:clutch/pages/home/student_alerts.dart';
 import 'package:clutch/pages/home/student_panel.dart';
 import 'package:clutch/pages/home/trainer_panel.dart';
 
-Achievement ach(String code, double current, double target, {double kg = 1, bool unlocked = false}) => Achievement(
+Achievement ach(String code, double current, double target, {double kg = 1, bool unlocked = false}) => Achievement(family: '', 
     code: code, title: code, description: '', current: current, target: target, unit: '', unlocked: unlocked, weightKg: kg);
 
 StudentDashboard student({int trained = 0, int perWeek = 3, bool firstEver = false}) => StudentDashboard(

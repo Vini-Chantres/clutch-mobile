@@ -13,6 +13,10 @@ import '../pages/auth/verify_email_page.dart';
 import '../pages/home/screens.dart';
 import '../pages/links/screens.dart';
 import '../pages/news/news_pages.dart';
+import '../pages/plan_builder/screens.dart';
+import '../pages/plans/screens.dart';
+import '../pages/progress/screens.dart';
+import '../pages/train/screens.dart';
 import '../pages/notifications_page.dart';
 import '../pages/professionals/screens.dart';
 import '../pages/profile/screens.dart';
@@ -48,6 +52,10 @@ final Map<String, Widget Function(GoRouterState state)> kScreens = {
   ...profileScreens,
   ...linksScreens,
   ...professionalsScreens,
+  ...trainScreens,
+  ...plansScreens,
+  ...progressScreens,
+  ...planBuilderScreens,
 };
 
 /// Guarda de rota do `Routes.razor` + `RedirectToLogin`:

@@ -32,6 +32,7 @@ flutter:
 
   assets:
     - assets/icons/
+    - assets/images/
 
   # Fontes do APP (wwwroot/fonts), convertidas de woff2 para ttf: o Flutter não lê woff2.
   # Mesmo recorte latino do site; o app roda offline, nada de fonte baixada.

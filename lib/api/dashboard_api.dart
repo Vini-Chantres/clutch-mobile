@@ -2,6 +2,9 @@ import '../app/format.dart';
 import '../auth/models.dart' show formatDateOnly, parseDateOnly;
 import 'api_client.dart';
 import 'api_result.dart';
+import '../training/achievement_models.dart';
+
+export '../training/achievement_models.dart' show Achievement;
 
 // Modelos do início (`DashboardModels.cs`, `AchievementModels.cs`) e, no fim, só os campos
 // que os painéis do início leem de outras APIs (agenda, vínculos, dieta, progresso). As
@@ -197,41 +200,6 @@ class NutritionistDashboard {
   final List<DailyCount> dailyMeals;
   final KcalBuckets kcal;
   final List<WeightChange> weights;
-}
-
-/// `Achievement`: cada conquista é uma anilha de [weightKg].
-class Achievement {
-  const Achievement({
-    required this.code,
-    required this.title,
-    required this.description,
-    required this.current,
-    required this.target,
-    required this.unit,
-    required this.unlocked,
-    this.unlockedAt,
-    this.weightKg = 0,
-  });
-
-  factory Achievement.fromJson(Map<String, dynamic> j) => Achievement(
-        code: j['code'] as String,
-        title: j['title'] as String,
-        description: j['description'] as String,
-        current: _d(j['current']),
-        target: _d(j['target']),
-        unit: j['unit'] as String? ?? '',
-        unlocked: j['unlocked'] as bool,
-        unlockedAt: parseInstantOrNull(j['unlockedAt']),
-        weightKg: _dn(j['weightKg']) ?? 0,
-      );
-
-  final String code, title, description, unit;
-  final double current, target, weightKg;
-  final bool unlocked;
-  final DateTime? unlockedAt;
-
-  /// Fração da meta já cumprida, de 0 a 1.
-  double get progress => unlocked ? 1 : target <= 0 ? 0 : (current / target).clamp(0, 1).toDouble();
 }
 
 // ───────────── Leitores de outras APIs, só com o que o início usa ─────────────

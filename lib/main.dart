@@ -4,29 +4,77 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'api/api_client.dart';
+import 'api/notifications_api.dart';
 import 'app/env.dart';
+import 'auth/auth_api.dart';
 import 'auth/auth_state.dart';
+import 'auth/session_store.dart';
 import 'routing/router.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
+import 'training/active_workout_state.dart';
+import 'training/rest_notifier_native.dart';
+import 'training/workout_draft.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  Env.apiBaseUrl; // Falha cedo com endereço inválido, como o MauiProgram.
+  final baseUrl = Env.apiBaseUrl; // Falha cedo com endereço inválido, como o MauiProgram.
   final prefs = await SharedPreferences.getInstance();
 
+  final authApi = AuthApi(baseUrl);
   // Reidrata a sessão ANTES de montar as rotas, para a guarda não derrubar quem já está logado.
-  final auth = AuthState();
+  final auth = AuthState(SecureSessionStore(), authApi);
   await auth.initialize();
+  final billing = BillingGate();
+  final api = ApiClient(
+    baseUrl: baseUrl,
+    auth: auth,
+    authApi: authApi,
+    language: ExerciseLanguage(prefs),
+    billing: billing,
+  );
 
-  runApp(ClutchApp(auth: auth, theme: ThemeController(prefs)));
+  // Aviso do fim do descanso com a tela bloqueada (MauiRestNotifier).
+  final restNotifier = NativeRestNotifier();
+  await restNotifier.init();
+
+  runApp(ClutchApp(
+    auth: auth,
+    theme: ThemeController(prefs),
+    authApi: authApi,
+    api: api,
+    billing: billing,
+    workout: ActiveWorkoutState(PreferencesWorkoutDraftStore(prefs)),
+    restNotifier: restNotifier,
+  ));
 }
 
 class ClutchApp extends StatefulWidget {
-  const ClutchApp({super.key, required this.auth, required this.theme});
+  const ClutchApp({
+    super.key,
+    required this.auth,
+    required this.theme,
+    required this.authApi,
+    required this.api,
+    required this.billing,
+    this.workout,
+    this.restNotifier = const NoRestNotifier(),
+    this.haptics = const DeviceHapticAlert(),
+  });
 
   final AuthState auth;
   final ThemeController theme;
+  final AuthApi authApi;
+  final ApiClient api;
+  final BillingGate billing;
+
+  /// Treino em andamento. Nulo (testes) = rascunho só em memória.
+  final ActiveWorkoutState? workout;
+
+  /// Aviso nativo do fim do descanso e a vibração do alerta (`IRestNotifier`/`IHapticAlert`).
+  final RestNotifier restNotifier;
+  final HapticAlert haptics;
 
   @override
   State<ClutchApp> createState() => _ClutchAppState();
@@ -34,6 +82,7 @@ class ClutchApp extends StatefulWidget {
 
 class _ClutchAppState extends State<ClutchApp> {
   late final GoRouter _router = buildRouter(widget.auth);
+  late final ActiveWorkoutState _workout = widget.workout ?? ActiveWorkoutState(MemoryWorkoutDraftStore());
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +90,13 @@ class _ClutchAppState extends State<ClutchApp> {
       providers: [
         ChangeNotifierProvider.value(value: widget.auth),
         ChangeNotifierProvider.value(value: widget.theme),
+        Provider.value(value: widget.authApi),
+        Provider.value(value: widget.api),
+        Provider.value(value: widget.billing),
+        ChangeNotifierProvider(create: (_) => NotificationState()),
+        ChangeNotifierProvider.value(value: _workout),
+        Provider<RestNotifier>.value(value: widget.restNotifier),
+        Provider<HapticAlert>.value(value: widget.haptics),
       ],
       child: Consumer<ThemeController>(
         builder: (context, theme, _) => AnnotatedRegion<SystemUiOverlayStyle>(

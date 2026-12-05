@@ -1,0 +1,215 @@
+{
+  "titulo": "Como definimos os níveis",
+  "subtitulo": "Parâmetros baseados nos posicionamentos e meta-análises listados no fim.",
+  "niveis": {
+    "iniciante": {
+      "nome": "Iniciante",
+      "faixa": [
+        6,
+        10
+      ],
+      "quem": "Sem treino de força, ou parado há vários meses. Vale também para quem treina há menos de ~6 meses de forma regular.",
+      "resumo": "Aprender os movimentos e criar o hábito. Pouco volume já gera ganho de força e massa em quem está começando, então a prioridade é técnica e constância.",
+      "linhas": [
+        {
+          "item": "Exercícios",
+          "texto": "Máquinas e halteres: movimento guiado ou mais estável, fácil de aprender e de ajustar a carga. Ex.: agachamento goblet no lugar do agachamento com barra, supino na máquina no lugar do supino com barra"
+        },
+        {
+          "item": "Dias por semana",
+          "texto": "<b>2–3</b>, corpo inteiro ou A/B"
+        },
+        {
+          "item": "Frequência por grupo",
+          "texto": "<b>2–3×</b> por semana"
+        },
+        {
+          "item": "Volume por grupo",
+          "texto": "<b>6–10</b> séries por semana"
+        },
+        {
+          "item": "Séries por exercício",
+          "texto": "<b>1–3</b>"
+        },
+        {
+          "item": "Repetições e carga",
+          "texto": "<b>8–15</b> reps, cerca de 60–70% de 1RM"
+        },
+        {
+          "item": "Esforço",
+          "texto": "<b>RIR 2–4</b>: termina a série com 2 a 4 reps sobrando"
+        },
+        {
+          "item": "Descanso",
+          "texto": "<b>60–90 s</b>; até 2 min nos multiarticulares"
+        },
+        {
+          "item": "Progressão",
+          "texto": "Subir 2–10% da carga quando fizer 1–2 reps acima do alvo em duas sessões seguidas"
+        },
+        {
+          "item": "Métodos",
+          "texto": "<b>Normal</b> em todas as séries, com <b>1 aquecimento</b> no primeiro multiarticular. Sem técnicas de intensidade: a prioridade é técnica"
+        },
+        {
+          "item": "Core",
+          "texto": "<b>1</b> exercício por sessão, 2 séries: estabilidade e controle (prancha, dead bug, bird dog)"
+        },
+        {
+          "item": "Cardio",
+          "texto": "<b>15 min</b> moderado no fim, subindo aos poucos até 30"
+        },
+        {
+          "item": "Quando avançar",
+          "texto": "Após ~3–6 meses regulares, com técnica estável e carga ainda subindo toda semana: trocar as máquinas pelos livres e passar para o intermediário"
+        }
+      ]
+    },
+    "intermediario": {
+      "nome": "Intermediário",
+      "faixa": [
+        10,
+        16
+      ],
+      "quem": "De ~6 meses a ~2 anos de treino regular. Já domina os básicos e ainda progride de semana em semana ou de mês em mês.",
+      "resumo": "Mais volume e mais esforço por série. Cada grupo muscular passa a ser treinado pelo menos 2× por semana.",
+      "linhas": [
+        {
+          "item": "Exercícios",
+          "texto": "Entram os livres com barra (agachamento, supino, terra romeno) e os halteres pesados. Máquinas continuam para isolar e somar volume"
+        },
+        {
+          "item": "Dias por semana",
+          "texto": "<b>3–4</b>"
+        },
+        {
+          "item": "Frequência por grupo",
+          "texto": "<b>2×</b> por semana"
+        },
+        {
+          "item": "Volume por grupo",
+          "texto": "<b>10–16</b> séries por semana"
+        },
+        {
+          "item": "Séries por exercício",
+          "texto": "<b>3–4</b>"
+        },
+        {
+          "item": "Repetições e carga",
+          "texto": "<b>6–10</b> nos multiarticulares, <b>10–15</b> nos isolados"
+        },
+        {
+          "item": "Esforço",
+          "texto": "<b>RIR 1–2</b>"
+        },
+        {
+          "item": "Descanso",
+          "texto": "<b>2–3 min</b> nos multiarticulares, 60–90 s nos isolados"
+        },
+        {
+          "item": "Progressão",
+          "texto": "Dupla progressão (primeiro reps, depois carga) dentro de blocos de 4–6 semanas"
+        },
+        {
+          "item": "Métodos",
+          "texto": "<b>Normal</b>, <b>2 aquecimentos</b> no primeiro multiarticular e <b>biset</b> nos dois isolados finais de grupos diferentes, para economizar tempo"
+        },
+        {
+          "item": "Core",
+          "texto": "<b>1</b> exercício por sessão, 3 séries: anti-rotação e flexão com carga leve"
+        },
+        {
+          "item": "Cardio",
+          "texto": "<b>20 min</b> moderado no fim"
+        },
+        {
+          "item": "Quando avançar",
+          "texto": "Quando a carga para de subir de um bloco para o outro mesmo com sono, dieta e adesão em dia, em geral depois de ~2 anos"
+        }
+      ]
+    },
+    "avancado": {
+      "nome": "Avançado",
+      "faixa": [
+        14,
+        22
+      ],
+      "quem": "Mais de ~2 anos de treino regular, com ganhos já grandes. O progresso fica lento e precisa de periodização.",
+      "resumo": "Volume alto, esforço perto da falha e variação planejada de carga. Acima de ~20 séries por grupo o ganho extra fica incerto e a recuperação custa mais, então o volume alto vai para os grupos prioritários.",
+      "linhas": [
+        {
+          "item": "Exercícios",
+          "texto": "Livres com barra e variações mais técnicas (barra fixa sem assistência, terra convencional, desenvolvimento com barra). Máquinas para levar isolados perto da falha com segurança"
+        },
+        {
+          "item": "Dias por semana",
+          "texto": "<b>4–6</b>"
+        },
+        {
+          "item": "Frequência por grupo",
+          "texto": "<b>2–3×</b> por semana"
+        },
+        {
+          "item": "Volume por grupo",
+          "texto": "<b>14–22</b> séries por semana nos grupos prioritários"
+        },
+        {
+          "item": "Séries por exercício",
+          "texto": "<b>3–5</b>"
+        },
+        {
+          "item": "Repetições e carga",
+          "texto": "<b>5–8</b> nos multiarticulares, <b>8–12</b> nos isolados, variando ao longo do bloco"
+        },
+        {
+          "item": "Esforço",
+          "texto": "<b>RIR 0–2</b>; falha só nos isolados, na última série"
+        },
+        {
+          "item": "Descanso",
+          "texto": "<b>2–3 min</b> ou mais nos multiarticulares"
+        },
+        {
+          "item": "Métodos",
+          "texto": "<b>2 aquecimentos</b>, <b>biset</b> nos isolados finais, <b>até a falha</b> na última série dos isolados, um <b>drop set</b> e um <b>rest-pause</b> por sessão em isolados de máquina. Multiarticulares sem falha"
+        },
+        {
+          "item": "Core",
+          "texto": "<b>2</b> exercícios por sessão, 3 séries, com carga e alavancas longas"
+        },
+        {
+          "item": "Cardio",
+          "texto": "<b>25 min</b> moderado no fim; 1–2× por semana pode ser intervalado vigoroso"
+        },
+        {
+          "item": "Progressão",
+          "texto": "Periodização em blocos ou ondulatória, com semana de redução quando o desempenho cair"
+        }
+      ]
+    }
+  },
+  "notas": [
+    "<b>Progressão ao longo do tempo.</b> O aluno sobe em quatro frentes: técnica (exercício guiado → livre com barra → variação mais técnica), volume (6–10 → 10–16 → 14–22 séries por grupo), intensidade (RIR 3 → 1–2 → 0–2) e frequência (2–3 → 3–4 → 4–6 dias). No detalhe de cada treino, a linha “Próximo nível” mostra qual exercício substitui o atual.",
+    "<b>Máquina no começo não atrasa o resultado.</b> Peso livre e máquina geram ganho de massa parecido; a força cresce mais no tipo de exercício que se treina. Por isso o iniciante pode começar guiado e migrar para os livres quando a técnica estiver estável.",
+    "<b>Cardio no fim, nunca antes.</b> A sessão termina com aeróbico moderado, para não cansar antes da musculação. A meta semanal segue a OMS e o ACSM: 150–300 min moderados (ou 75–150 vigorosos). Bike e elíptico interferem menos no ganho de força e massa que a corrida. Quando os minutos do treino não chegam à meta, o detalhe do treino mostra quanto falta para completar em outros dias.",
+    "<b>Sem exercício repetido entre rotinas.</b> Cada rotina tem exercícios próprios, incluindo os de core. Quando a semana tem mais dias que rotinas, a rotina inteira se repete.",
+    "<b>Como o volume é contado.</b> Uma série vale 1 para o músculo principal e ½ para cada secundário. Aquecimento não conta. É a mesma regra da tela de Desempenho.",
+    "<b>Por que existe Feminino e Masculino.</b> Homens e mulheres ganham massa em proporção parecida com o mesmo treino, então os parâmetros de cada nível são os mesmos para os dois. A diferença entre as versões é a ênfase: as femininas colocam mais volume em glúteos e posteriores, que é o objetivo mais comum, não uma exigência fisiológica.",
+    "<b>O nível é ponto de partida.</b> Recuperação, sono, idade, lesões e resposta individual mudam a dose. Ajuste depois de 2 a 4 semanas olhando a evolução de carga e de reps."
+  ],
+  "referencias": [
+    "<i>ACSM (2009).</i> Progression models in resistance training for healthy adults. Med Sci Sports Exerc 41(3):687–708. Definição dos níveis, faixas de reps, frequência e regra de progressão.",
+    "<i>Schoenfeld, Ogborn & Krieger (2017).</i> Dose-response relationship between weekly resistance training volume and increases in muscle mass. J Sports Sci 35(11). Mais séries semanais, mais hipertrofia, com 10+ séries superando menos de 5.",
+    "<i>Pelland et al. (2024).</i> The resistance training dose-response: meta-regressions exploring the effects of weekly volume and frequency. SportRxiv. Retorno decrescente do volume e contagem de secundários como ½ série.",
+    "<i>Schoenfeld, Ogborn & Krieger (2016).</i> Effects of resistance training frequency on measures of muscle hypertrophy. Sports Med 46(11). Treinar cada grupo 2× por semana supera 1×.",
+    "<i>Refalo et al. (2023).</i> Influence of resistance training proximity-to-failure on skeletal muscle hypertrophy. Sports Med 53(3). Terminar perto da falha basta; ir à falha sempre não traz ganho extra claro.",
+    "<i>Schoenfeld et al. (2016).</i> Longer interset rest periods enhance muscle strength and hypertrophy in resistance-trained men. J Strength Cond Res 30(7).",
+    "<i>Haugen et al. (2023).</i> Effect of free-weight vs. machine-based strength training on maximal strength, hypertrophy and jump performance: a systematic review and meta-analysis. BMC Sports Sci Med Rehabil 15. Hipertrofia semelhante; força específica ao tipo treinado.",
+    "<i>Sødal et al. (2023).</i> Effects of drop sets on skeletal muscle hypertrophy: a systematic review and meta-analysis. Sports Med Open 9. Drop set dá hipertrofia parecida com séries normais em menos tempo.",
+    "<i>Iversen et al. (2021).</i> No time to lift? Designing time-efficient training programs for strength and hypertrophy: a narrative review. Sports Med 51(10). Biset, drop set e rest-pause como estratégias para encurtar a sessão.",
+    "<i>OMS (2020).</i> WHO guidelines on physical activity and sedentary behaviour; Bull et al., Br J Sports Med 54(24). 150–300 min/semana moderado ou 75–150 vigoroso, mais força 2×/semana.",
+    "<i>Garber et al. / ACSM (2011).</i> Quantity and quality of exercise for developing and maintaining cardiorespiratory, musculoskeletal, and neuromotor fitness. Med Sci Sports Exerc 43(7). Intensidade moderada 64–76% FCmáx, vigorosa 77–95%.",
+    "<i>Wilson et al. (2012).</i> Concurrent training: a meta-analysis examining interference of aerobic and resistance exercises. J Strength Cond Res 26(8). Interferência maior com corrida e com mais tempo de aeróbico.",
+    "<i>Roberts, Nuckols & Krieger (2020).</i> Sex differences in resistance training: a systematic review and meta-analysis. J Strength Cond Res 34(5). Ganho relativo de massa semelhante entre homens e mulheres."
+  ]
+}

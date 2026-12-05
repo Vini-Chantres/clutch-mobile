@@ -179,3 +179,26 @@ abstract final class AppFonts {
 extension AppColorsX on BuildContext {
   AppColors get colors => Theme.of(this).extension<AppColors>()!;
 }
+
+/// `--ach-*` do app.css: o ferro das anilhas e da barra é um objeto, com as mesmas cores
+/// nos dois temas (o degradê é material do objeto, não fundo de tela).
+abstract final class AchColors {
+  static const ferro = Color(0xFF3A332E);
+  static const ferroLuz = Color(0xFF564C45);
+  static const ferroSombra = Color(0xFF2B2420);
+  static const ferroFundo = Color(0xFF231D1A);
+  static const carvao = Color(0xFF15110F);
+  static const cimento = Color(0xFFB3A392);
+  static const poeira = Color(0xFFC9B8A5);
+  static const ferrugem = Color(0xFFAB4726);
+  static const ferrugemLuz = Color(0xFFC45A34);
+  static const brasa = Color(0xFFFF9A4D);
+  static const brasaLuz = Color(0xFFFFD29A);
+  static const acoLuz = Color(0xFFDDD5CB);
+  static const aco = Color(0xFF8D847B);
+  static const acoSombra = Color(0xFF5E5650);
+  static const forja = Color(0xFF17110E);
+  static const forjaLuz = Color(0xFF3A2016);
+  static const forjaTexto = Color(0xFFFFF6EA);
+  static const forjaSub = Color(0xFFE6D6C3);
+}

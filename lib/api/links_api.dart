@@ -29,11 +29,18 @@ class CareLink {
         personalName = j['personalName'] as String? ?? '',
         nutritionistName = j['nutritionistName'] as String? ?? '',
         patientName = j['patientName'] as String? ?? '',
-        patientId = j['patientId'] as String?;
+        patientId = j['patientId'] as String?,
+        studentId = j['studentId'] as String?,
+        studentName = j['studentName'] as String? ?? '',
+        nutritionistId = j['nutritionistId'] as String?,
+        createdAt = parseInstantOrNull(j['createdAt']);
 
-  final String id, status, trainerName, personalName, nutritionistName, patientName;
+  final String id, status, trainerName, personalName, nutritionistName, patientName, studentName;
   final bool awaitingMyResponse;
-  final String? patientId;
+  final DateTime? createdAt;
+
+  /// Do outro lado de cada tipo de vínculo (aluno do personal, nutricionista do personal).
+  final String? patientId, studentId, nutritionistId;
 }
 
 /// `MyTrainer` / `MyProfessional`: o cartão do profissional vinculado.
@@ -72,10 +79,13 @@ class AssistedRegistration {
         studentId = j['studentId'] as String?,
         name = j['name'] as String,
         email = j['email'] as String,
-        status = j['status'] as String;
+        status = j['status'] as String,
+        createdAt = parseInstantOrNull(j['createdAt']),
+        channel = j['channel'] as String? ?? 'email';
 
-  final String invitationId, name, email, status;
+  final String invitationId, name, email, status, channel;
   final String? studentId;
+  final DateTime? createdAt;
 }
 
 /// `ProfessionalCatalogItem` (só o que o catálogo das telas de vínculo mostra).
@@ -125,8 +135,13 @@ class LinksApi {
       _get('api/trainer-student-links', _list(CareLink.fromJson));
   Future<ApiResult<MyProfessional>> myTrainer() =>
       _get('api/trainer-student-links/meu-personal', (d) => MyProfessional.fromJson(d as LinksJson));
-  Future<ApiResult<InvitationDispatch>> inviteTrainerStudent(String email) =>
-      _invite('api/trainer-student-links', email);
+  Future<ApiResult<InvitationDispatch>> inviteTrainerStudent(String email, {String? targetName}) =>
+      _post('api/trainer-student-links', (d) => InvitationDispatch.fromJson(d as LinksJson),
+          {'targetEmail': email, 'targetName': ?targetName});
+
+  /// `SendStudentMessageAsync`: sino e e-mail para vários alunos; devolve quantos receberam.
+  Future<ApiResult<int>> sendStudentMessage(List<String> studentIds, String text) => _post(
+      'api/trainer/students/messages', (d) => (d as LinksJson)['sent'] as int, {'studentIds': studentIds, 'text': text});
   Future<ApiResult<CareLink>> trainerStudent(String id, String action) => _act('api/trainer-student-links/$id/$action');
 
   // Personal ↔ nutricionista

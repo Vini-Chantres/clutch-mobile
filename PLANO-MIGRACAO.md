@@ -110,6 +110,10 @@ rascunho no aparelho, `ActiveWorkoutBar`), `/historico`, `/estatisticas`, `/evol
 `ExercisePicker`, `WorkoutShareSheet`.
 **Testes:** a lógica pura de `TrainingVolume`, `SetTypes`, `TrainingMethods`, `SessionCircuits` e
 `WorkoutDraft`, portada junto com os testes do APP que já cobrem essas regras.
+**Feito** (PR da F3). Fora do APP de propósito: sem arrastar e soltar (rotinas, cards, pastas) — "Mover" e as
+setas cobrem; vídeo do exercício abre no player do sistema; notificação do fim do descanso só é agendada com o app
+em segundo plano; forja e anilhas sem as faíscas/brilho do CSS. `flutter_local_notifications` fica na 22.x porque a
+23 exige o Android SDK 37, que o SDK do MAUI (em Program Files) ainda não tem.
 
 ### F4 — Dieta
 `/dieta` (e as variantes de aluno, paciente e admin), `/dietas-padrao`, `DietEditor`, `DietMesa` (3D),

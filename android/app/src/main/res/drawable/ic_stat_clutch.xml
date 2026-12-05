@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone da notificação (barra de status): o Android exige silhueta de uma cor só,
+     então é o símbolo da marca (appiconfg.svg) só em traço, sem a cor do pico. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="320"
+    android:viewportHeight="320">
+    <path
+        android:pathData="M32,196 L84,196 L106,212 L128,168 L172,262 L208,54 L232,196 L288,196"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="24"
+        android:strokeLineJoin="miter"
+        android:fillColor="#00000000" />
+</vector>

@@ -38,8 +38,13 @@ class TrainingKindTabs extends StatelessWidget {
                 children: [
                   AppIcon(icon, size: 20, color: selected ? c.accent : c.textMuted),
                   const SizedBox(width: AppSpace.x1),
-                  Text(label,
-                      style: TextStyle(fontWeight: FontWeight.w700, color: selected ? c.text : c.textMuted)),
+                  // Tela de 360 com fonte grande do sistema: encurta em vez de estourar.
+                  Flexible(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontWeight: FontWeight.w700, color: selected ? c.text : c.textMuted)),
+                  ),
                 ],
               ),
             ),

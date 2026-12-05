@@ -21,6 +21,9 @@ dependencies:
   image_picker: ^1.2.4
   share_plus: ^13.3.1
   http_parser: ^4.1.2
+  flutter_local_notifications: ^22.0.0
+  timezone: ^0.11.2
+  gal: ^3.0.1
 
 dev_dependencies:
   flutter_test:
@@ -33,6 +36,7 @@ flutter:
   assets:
     - assets/icons/
     - assets/images/
+    - assets/data/
 
   # Fontes do APP (wwwroot/fonts), convertidas de woff2 para ttf: o Flutter não lê woff2.
   # Mesmo recorte latino do site; o app roda offline, nada de fonte baixada.

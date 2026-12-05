@@ -3,6 +3,10 @@
 <plist version="1.0">
 <dict>
 	<!-- Libera HTTP só para endereços locais (a API de desenvolvimento no simulador). -->
+	<key>NSCameraUsageDescription</key>
+	<string>A câmera é usada para tirar a foto do cartão de compartilhar o treino.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>O cartão do treino é salvo na sua galeria quando você toca em Salvar na galeria.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Escolha uma foto para o seu perfil.</string>
 	<key>NSAppTransportSecurity</key>

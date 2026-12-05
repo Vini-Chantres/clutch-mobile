@@ -3,7 +3,8 @@ import 'package:clutch/api/dashboard_api.dart';
 import 'package:clutch/pages/home/home_page.dart';
 import 'package:clutch/pages/home/home_widgets.dart';
 import 'package:clutch/pages/home/nutritionist_panel.dart';
-import 'package:clutch/pages/home/student_alerts.dart';
+import 'package:clutch/pages/plans/students_logic.dart';
+import 'package:clutch/training/plan_editing.dart';
 import 'package:clutch/pages/home/student_panel.dart';
 import 'package:clutch/pages/home/trainer_panel.dart';
 
@@ -63,12 +64,12 @@ void main() {
 
   test('alertas do aluno: pesos e atenção', () {
     final today = DateTime(2026, 12, 2);
-    const limits = AlertLimits();
-    final noPlan = evaluateStudent(const StudentRosterItem(studentId: '1', name: 'A'), limits, today);
+    const limits = ProfessionalPreferences();
+    final noPlan = evaluateRoster(const StudentRosterItem(studentId: '1', name: 'A'), limits, today);
     expect(noPlan.alerts.map((a) => a.text), ['Sem plano', 'Sem avaliação']);
     expect(noPlan.needsAttention, isTrue);
 
-    final fine = evaluateStudent(
+    final fine = evaluateRoster(
       StudentRosterItem(
         studentId: '2',
         name: 'B',
@@ -85,7 +86,7 @@ void main() {
     expect(fine.needsAttention, isFalse);
     expect(fine.assessmentAgeDays, 83);
 
-    final stale = evaluateStudent(
+    final stale = evaluateRoster(
         StudentRosterItem(studentId: '3', name: 'C', planId: 'p', planUpdatedAt: DateTime(2026, 10, 12)), limits, today);
     expect(stale.alerts.map((a) => a.text), ['Nunca treinou', 'Plano há 7 semanas', 'Sem avaliação']);
   });

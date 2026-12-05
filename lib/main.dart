@@ -14,6 +14,7 @@ import 'routing/router.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 import 'training/active_workout_state.dart';
+import 'training/rest_notifier_native.dart';
 import 'training/workout_draft.dart';
 
 Future<void> main() async {
@@ -34,6 +35,10 @@ Future<void> main() async {
     billing: billing,
   );
 
+  // Aviso do fim do descanso com a tela bloqueada (MauiRestNotifier).
+  final restNotifier = NativeRestNotifier();
+  await restNotifier.init();
+
   runApp(ClutchApp(
     auth: auth,
     theme: ThemeController(prefs),
@@ -41,6 +46,7 @@ Future<void> main() async {
     api: api,
     billing: billing,
     workout: ActiveWorkoutState(PreferencesWorkoutDraftStore(prefs)),
+    restNotifier: restNotifier,
   ));
 }
 
@@ -53,6 +59,8 @@ class ClutchApp extends StatefulWidget {
     required this.api,
     required this.billing,
     this.workout,
+    this.restNotifier = const NoRestNotifier(),
+    this.haptics = const DeviceHapticAlert(),
   });
 
   final AuthState auth;
@@ -63,6 +71,10 @@ class ClutchApp extends StatefulWidget {
 
   /// Treino em andamento. Nulo (testes) = rascunho só em memória.
   final ActiveWorkoutState? workout;
+
+  /// Aviso nativo do fim do descanso e a vibração do alerta (`IRestNotifier`/`IHapticAlert`).
+  final RestNotifier restNotifier;
+  final HapticAlert haptics;
 
   @override
   State<ClutchApp> createState() => _ClutchAppState();
@@ -83,6 +95,8 @@ class _ClutchAppState extends State<ClutchApp> {
         Provider.value(value: widget.billing),
         ChangeNotifierProvider(create: (_) => NotificationState()),
         ChangeNotifierProvider.value(value: _workout),
+        Provider<RestNotifier>.value(value: widget.restNotifier),
+        Provider<HapticAlert>.value(value: widget.haptics),
       ],
       child: Consumer<ThemeController>(
         builder: (context, theme, _) => AnnotatedRegion<SystemUiOverlayStyle>(

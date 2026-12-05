@@ -260,6 +260,12 @@ class StudentRosterItem {
   const StudentRosterItem({
     required this.studentId,
     required this.name,
+    this.email = '',
+    this.objetivo,
+    this.planName,
+    this.hasNutritionist = false,
+    this.linkId,
+    this.linkKind = 'aluno',
     this.lastWorkoutAt,
     this.weeks = const [],
     this.planId,
@@ -274,6 +280,12 @@ class StudentRosterItem {
   factory StudentRosterItem.fromJson(Map<String, dynamic> j) => StudentRosterItem(
         studentId: j['studentId'] as String,
         name: j['name'] as String,
+        email: j['email'] as String? ?? '',
+        objetivo: j['objetivo'] as String?,
+        planName: j['planName'] as String?,
+        hasNutritionist: j['hasNutritionist'] as bool? ?? false,
+        linkId: j['linkId'] as String?,
+        linkKind: j['linkKind'] as String? ?? 'aluno',
         lastWorkoutAt: parseInstantOrNull(j['lastWorkoutAt']),
         weeks: _list(j['weeks'], (w) => WeeklyAdherence(w['done'] as int, w['target'] as int)),
         planId: j['planId'] as String?,
@@ -286,34 +298,15 @@ class StudentRosterItem {
         missingBirthDate: j['missingBirthDate'] as bool? ?? false,
       );
 
-  final String studentId, name;
+  final String studentId, name, email, linkKind;
+  final String? objetivo, planName, linkId;
+  final bool hasNutritionist;
   final DateTime? lastWorkoutAt, planUpdatedAt, lastAssessmentAt;
   final List<WeeklyAdherence> weeks;
   final String? planId, whatsapp;
   final int workoutsPerWeek;
   final List<SelfAssessmentAlert> selfAssessmentAlerts;
   final bool missingBirthDate;
-}
-
-/// Limites dos alertas das `ProfessionalPreferences` (com os padrões do record).
-class AlertLimits {
-  const AlertLimits({
-    this.inactiveDays = 7,
-    this.neverTrainedDays = 3,
-    this.planStaleDays = 42,
-    this.assessmentDays = 90,
-    this.lowAdherencePercent = 50,
-  });
-
-  factory AlertLimits.fromJson(Map<String, dynamic> j) => AlertLimits(
-        inactiveDays: j['alertInactiveDays'] as int? ?? 7,
-        neverTrainedDays: j['alertNeverTrainedDays'] as int? ?? 3,
-        planStaleDays: j['alertPlanStaleDays'] as int? ?? 42,
-        assessmentDays: j['alertAssessmentDays'] as int? ?? 90,
-        lowAdherencePercent: j['alertLowAdherencePercent'] as int? ?? 50,
-      );
-
-  final int inactiveDays, neverTrainedDays, planStaleDays, assessmentDays, lowAdherencePercent;
 }
 
 /// Convite pendente do personal: vínculo do app ou cadastro assistido.
@@ -380,9 +373,6 @@ class DashboardApi {
 
   Future<ApiResult<List<StudentRosterItem>>> studentRoster() =>
       _api.call('GET', 'api/trainer/students', parse: (d) => _list(d, StudentRosterItem.fromJson));
-
-  Future<ApiResult<AlertLimits>> alertLimits() => _api.call('GET', 'api/professional-preferences',
-      parse: (d) => AlertLimits.fromJson(d as Map<String, dynamic>));
 
   /// Vínculos do app ainda pendentes (`ListTrainerStudentAsync`).
   Future<ApiResult<List<PendingInvite>>> pendingLinks() => _api.call('GET', 'api/trainer-student-links',

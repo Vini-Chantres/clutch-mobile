@@ -324,7 +324,7 @@ void main() {
   // Fumaça da F2: cada tela abre em 390 px em cada papel, com a API fora do ar (404 em
   // tudo), sem estouro de layout nem exceção. Cobre os estados de erro e vazio.
   for (final role in ['student', 'personal', 'nutritionist', 'admin']) {
-    testWidgets('telas da F2 abrem sem erro como $role', (tester) async {
+    testWidgets('telas da F2 e F3 abrem sem erro como $role', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -335,6 +335,11 @@ void main() {
         '/meu-nutricionista', '/treino-e-dieta', '/pacientes', '/profissionais', '/profissionais/ranking',
         '/profissionais/22222222-2222-2222-2222-222222222222/avaliacoes', '/noticias',
         '/noticias/33333333-3333-3333-3333-333333333333',
+        '/treinos', '/treinos/44444444-4444-4444-4444-444444444444', '/treinar/55555555-5555-5555-5555-555555555555',
+        '/historico', '/estatisticas', '/evolucao', '/evolucao/treinos', '/conquistas', '/biblioteca-treinos',
+        '/treinos-padrao', '/alunos', '/alunos/66666666-6666-6666-6666-666666666666/treinos',
+        '/alunos/66666666-6666-6666-6666-666666666666/estatisticas', '/alunos/66666666-6666-6666-6666-666666666666/evolucao',
+        '/alunos/66666666-6666-6666-6666-666666666666/historico',
       ]) {
         GoRouter.of(tester.element(find.byType(Scaffold).first)).go(path);
         // pump com tempo, não pumpAndSettle: o carrossel de cupons e o Skeleton animam sem fim.

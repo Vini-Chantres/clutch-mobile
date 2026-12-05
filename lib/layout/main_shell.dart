@@ -7,6 +7,7 @@ import 'dart:async';
 import '../api/api_client.dart';
 import '../api/links_api.dart';
 import '../auth/auth_state.dart';
+import '../pages/train/active_workout_bar.dart';
 import '../widgets/confirmation.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
@@ -114,9 +115,10 @@ class _MainShellState extends State<MainShell> {
     context.go(href);
   }
 
-  // A F3 acrescenta aqui a pergunta do treino em andamento antes de sair.
+  /// Com treino em andamento, pergunta antes (Finalizar e sair / Descartar e sair).
   Future<void> _logout() async {
     setState(() => _menuOpen = false);
+    if (!await resolveWorkoutBeforeLogout(context) || !mounted) return;
     final auth = context.read<AuthState>();
     await auth.logout();
     if (mounted && !auth.isAuthenticated) context.go('/login');
@@ -174,6 +176,8 @@ class _MainShellState extends State<MainShell> {
               child: Stack(
                 children: [
                   Positioned.fill(child: widget.child),
+                  // Treino em andamento: presa embaixo, some sozinha em /treinar.
+                  Positioned(left: 0, right: 0, bottom: 0, child: ActiveWorkoutBar(location: widget.location)),
                   // Painel do menu por cima do conteúdo, preso à faixa.
                   AnimatedSwitcher(
                     duration: AppMotion.of(context, AppMotion.quick),

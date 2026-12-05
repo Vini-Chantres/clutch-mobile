@@ -6,6 +6,8 @@ import 'package:clutch/auth/auth_state.dart';
 import 'package:clutch/auth/session_store.dart';
 import 'package:clutch/pages/home/home_page.dart';
 import 'package:clutch/theme/app_theme.dart';
+import 'package:clutch/training/active_workout_state.dart';
+import 'package:clutch/training/workout_draft.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -132,7 +134,11 @@ Future<void> _pumpHome(WidgetTester tester, String role) async {
   final api = ApiClient(
       baseUrl: base, auth: auth, authApi: authApi, language: ExerciseLanguage(prefs), billing: BillingGate(), client: mock);
   await tester.pumpWidget(MultiProvider(
-    providers: [ChangeNotifierProvider.value(value: auth), Provider.value(value: api)],
+    providers: [
+      ChangeNotifierProvider.value(value: auth),
+      Provider.value(value: api),
+      ChangeNotifierProvider(create: (_) => ActiveWorkoutState(MemoryWorkoutDraftStore())),
+    ],
     child: MaterialApp(theme: buildTheme(Brightness.dark), home: const Scaffold(body: HomePage())),
   ));
   // A carga é assíncrona e o carrossel anima sem parar: sem pumpAndSettle.

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../api/coupon_api.dart';
 import '../../api/dashboard_api.dart';
+import '../../api/training_api.dart';
 import '../../app/format.dart';
 import '../../auth/auth_state.dart';
 import '../../theme/app_theme.dart';
@@ -14,6 +15,10 @@ import '../../theme/tokens.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/feedback.dart';
+import '../../widgets/training/muscle_body_map.dart';
+import '../../widgets/training/plate_art.dart';
+import '../../training/active_workout_state.dart';
+import '../../training/student_routine_card.dart';
 import 'coupon_carousel.dart';
 import 'home_widgets.dart';
 
@@ -47,10 +52,12 @@ abstract final class StudentHome {
   static Achievement? forgedToday(StudentDashboard s, List<Achievement> all) {
     final closesWeek = goal(s) - s.trainedThisWeek == 1;
     final candidates = all
-        .where((a) =>
-            !a.unlocked &&
-            a.current + 1 >= a.target &&
-            (a.code.startsWith('sessions-') || (closesWeek && (a.code == 'week-goal-1' || a.code == 'streak-4'))))
+        .where(
+          (a) =>
+              !a.unlocked &&
+              a.current + 1 >= a.target &&
+              (a.code.startsWith('sessions-') || (closesWeek && (a.code == 'week-goal-1' || a.code == 'streak-4'))),
+        )
         .toList();
     if (candidates.isEmpty) return null;
     // OrderByDescending é estável: no empate fica o primeiro da lista.
@@ -59,13 +66,13 @@ abstract final class StudentHome {
 
   /// Dias de treino por semana (seg → dom), da mais antiga para a atual.
   static List<(DateTime, int)> countWeeks(List<DateTime> days, DateTime currentMonday, int weeks) => [
-        for (var i = 0; i < weeks; i++)
-          () {
-            final m = DateTime(currentMonday.year, currentMonday.month, currentMonday.day - 7 * (weeks - 1 - i));
-            final end = DateTime(m.year, m.month, m.day + 7);
-            return (m, days.where((d) => !d.isBefore(m) && d.isBefore(end)).length);
-          }(),
-      ];
+    for (var i = 0; i < weeks; i++)
+      () {
+        final m = DateTime(currentMonday.year, currentMonday.month, currentMonday.day - 7 * (weeks - 1 - i));
+        final end = DateTime(m.year, m.month, m.day + 7);
+        return (m, days.where((d) => !d.isBefore(m) && d.isBefore(end)).length);
+      }(),
+  ];
 
   /// As 3 conquistas mais perto de sair do molde.
   static List<Achievement> closest(List<Achievement> all) {
@@ -98,7 +105,13 @@ abstract final class StudentHome {
 /// `StudentHomePanel` (v2, celular): Hoje com a semana, Dieta de hoje, Comece por aqui,
 /// Sua evolução, Corpo, Personal e Cupons. Card sem dado não aparece.
 class StudentPanel extends StatefulWidget {
-  const StudentPanel({super.key, required this.student, this.playlist, this.achievements = const [], this.coupons = const []});
+  const StudentPanel({
+    super.key,
+    required this.student,
+    this.playlist,
+    this.achievements = const [],
+    this.coupons = const [],
+  });
 
   final StudentDashboard student;
   final Playlist? playlist;
@@ -117,8 +130,11 @@ typedef _Body = ({List<double> weight, List<String> weightLabels, List<double> f
 class _StudentPanelState extends State<StudentPanel> {
   final DateTime _today = dayOf(DateTime.now());
   _Tab _tab = _Tab.constancy;
-  late final List<(DateTime, int)> _weeks =
-      StudentHome.countWeeks(widget.student.recentDays, mondayOf(_today), StudentHome.constancyWeeks);
+  late final List<(DateTime, int)> _weeks = StudentHome.countWeeks(
+    widget.student.recentDays,
+    mondayOf(_today),
+    StudentHome.constancyWeeks,
+  );
   late final List<Achievement> _closest = StudentHome.closest(widget.achievements);
   List<_Step> _steps = const [];
   bool _selfDraft = false;
@@ -128,6 +144,7 @@ class _StudentPanelState extends State<StudentPanel> {
   Appointment? _appointment;
   _Body? _body;
   MyTrainer? _trainer;
+  RoutineCardSummary? _card;
 
   StudentDashboard get _s => widget.student;
   int get _goal => StudentHome.goal(_s);
@@ -138,11 +155,10 @@ class _StudentPanelState extends State<StudentPanel> {
     _load();
   }
 
-  // ponytail: o card "Hoje" com foto, tempo e equipamento (StudentRoutineCard) e o "Em
-  // andamento" do treino no aparelho chegam com o núcleo de treino (F3); até lá vale o
-  // ramo sem card do APP (nome do treino e do plano).
   Future<void> _load() async {
     final api = DashboardApi(context.read<ApiClient>());
+    final training = TrainingApi(context.read<ApiClient>());
+    final workout = context.read<ActiveWorkoutState>();
     final now = DateTime.now();
     // Tudo em paralelo; cada card se vira sozinho se a sua chamada falhar.
     final metricsF = api.bodyMetrics();
@@ -152,6 +168,9 @@ class _StudentPanelState extends State<StudentPanel> {
     final scheduleF = api.schedule(now, now.add(const Duration(days: 60)));
     final trainerF = api.myTrainer();
     final selfDraftF = api.hasSelfDraft();
+    final plansF = training.listPlans();
+    final catalogF = training.listExercises();
+    await workout.ensureLoaded();
 
     final metrics = (await metricsF).value;
     final trainer = (await trainerF).value;
@@ -159,11 +178,25 @@ class _StudentPanelState extends State<StudentPanel> {
     final hasAssessment = ((await assessmentsF).value ?? 0) > 0;
     final diet = (await dietF).value;
     final logs = diet == null ? const <MealLogLite>[] : ((await logsF).value ?? const <MealLogLite>[]);
-    final upcoming = ((await scheduleF).value ?? const <Appointment>[])
-        .where((a) => a.isOpen && a.startsAt.isAfter(DateTime.now()))
-        .toList()
-      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    final upcoming =
+        ((await scheduleF).value ?? const <Appointment>[])
+            .where((a) => a.isOpen && a.startsAt.isAfter(DateTime.now()))
+            .toList()
+          ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
     final appointment = upcoming.firstOrNull;
+
+    // O plano do próximo treino (ou o ativo mais recente) decide o card de hoje.
+    RoutineCardSummary? card;
+    final active = ((await plansF).value ?? const []).where((p) => p.active).toList();
+    final nextPlan =
+        active.where((p) => p.name == _s.next?.planName).firstOrNull ??
+        (active..sort((a, b) => b.startDate.compareTo(a.startDate))).firstOrNull;
+    final catalog = (await catalogF).value;
+    if (nextPlan != null && catalog != null) {
+      final plan = (await training.getPlan(nextPlan.id)).value;
+      final routine = plan?.routines.where((r) => r.id == _s.next?.routineId).firstOrNull;
+      if (routine != null) card = StudentRoutineCard.build(routine, catalog, plan!.name);
+    }
 
     if (!mounted) return;
     final user = context.read<AuthState>().currentUser;
@@ -171,6 +204,7 @@ class _StudentPanelState extends State<StudentPanel> {
     setState(() {
       _body = metrics == null ? null : _buildBody(metrics);
       _trainer = trainer;
+      _card = card;
       _selfDraft = selfDraft;
       _diet = diet;
       for (final l in logs) {
@@ -242,7 +276,10 @@ class _StudentPanelState extends State<StudentPanel> {
               const SizedBox(height: AppSpace.x2),
               Align(
                 alignment: Alignment.centerLeft,
-                child: AppButton.primary(label: 'Continuar autoavaliação', onPressed: () => context.go('/autoavaliacao')),
+                child: AppButton.primary(
+                  label: 'Continuar autoavaliação',
+                  onPressed: () => context.go('/autoavaliacao'),
+                ),
               ),
             ],
           ),
@@ -257,17 +294,171 @@ class _StudentPanelState extends State<StudentPanel> {
     );
   }
 
-  Widget _eyebrow(BuildContext context, String text) => Text(text.toUpperCase(),
-      style: mono(context, size: 11.2, weight: FontWeight.w700, color: context.colors.textMuted).copyWith(letterSpacing: 0.7));
+  Widget _eyebrow(BuildContext context, String text) => Text(
+    text.toUpperCase(),
+    style: mono(
+      context,
+      size: 11.2,
+      weight: FontWeight.w700,
+      color: context.colors.textMuted,
+    ).copyWith(letterSpacing: 0.7),
+  );
+
+  /// Card do aluno (`.sh-hero`): foto (ou o mapa muscular), título simples, tempo, onde e o
+  /// que levar; o nome técnico do personal fica pequeno embaixo.
+  List<Widget> _richCard(BuildContext context, RoutineCardSummary card, String eyebrow, String technical) {
+    final c = context.colors;
+    final cover = card.cover?.imageUrl;
+    final meta = TextStyle(fontSize: 13.6, color: c.textMuted);
+    return [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: cover != null
+            ? Image.network(
+                cover,
+                height: 168,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(height: 168, color: c.surface2),
+              )
+            : Container(
+                height: 168,
+                padding: const EdgeInsets.all(AppSpace.x1),
+                color: c.surface2,
+                child: MuscleBodyMap(muscleGroups: card.groups, ariaLabel: 'Onde o treino de hoje trabalha'),
+              ),
+      ),
+      const SizedBox(height: AppSpace.x1),
+      _eyebrow(context, eyebrow),
+      const SizedBox(height: 4),
+      Semantics(
+        header: true,
+        child: Text(
+          card.title,
+          style: TextStyle(fontSize: 21.6, height: 1.2, fontWeight: FontWeight.w800, color: c.text),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Wrap(
+        spacing: AppSpace.x1,
+        children: [
+          if (card.minutes != null) ...[
+            Text('≈ ${card.minutes} min', style: mono(context, size: 13.6, color: c.textMuted)),
+            ExcludeSemantics(child: Text('·', style: meta)),
+          ],
+          Text.rich(
+            TextSpan(
+              children: [
+                monoSpan(context, '${card.exerciseCount}', size: 13.6),
+                TextSpan(text: card.exerciseCount == 1 ? ' exercício' : ' exercícios'),
+              ],
+            ),
+            style: meta,
+          ),
+          ExcludeSemantics(child: Text('·', style: meta)),
+          Text(card.place, style: meta),
+        ],
+      ),
+      const SizedBox(height: 4),
+      Text(technical, style: muted(context, 12)),
+      if (card.preview.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.x2),
+        Text(
+          'VOCÊ VAI FAZER',
+          style: mono(context, size: 11.2, weight: FontWeight.w700, color: c.textMuted).copyWith(letterSpacing: 0.67),
+        ),
+        const SizedBox(height: AppSpace.x1),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpace.x1,
+          children: [
+            for (var i = 0; i < 4; i++)
+              Expanded(
+                child: i >= card.preview.length
+                    ? const SizedBox.shrink()
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 4,
+                        children: [
+                          AspectRatio(
+                            aspectRatio: 1,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              child: Image.network(
+                                card.preview[i].imageUrl ?? '',
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Container(color: c.surface2),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            card.preview[i].name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11.5, color: c.textMuted),
+                          ),
+                        ],
+                      ),
+              ),
+          ],
+        ),
+      ],
+      if (card.needs.isNotEmpty || card.intensity != null) ...[
+        const SizedBox(height: AppSpace.x2),
+        Wrap(
+          spacing: AppSpace.x1,
+          runSpacing: AppSpace.x1,
+          children: [
+            if (card.needs.isNotEmpty)
+              _tag(context, 'Precisa de: ${card.needs.join(' · ')}${card.moreNeeds > 0 ? ' +${card.moreNeeds}' : ''}'),
+            if (card.intensity != null) _tag(context, 'Intensidade: ${card.intensity}'),
+          ],
+        ),
+      ],
+    ];
+  }
+
+  /// `.sh-tag`: pílula elevada com texto areia.
+  Widget _tag(BuildContext context, String text) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    decoration: BoxDecoration(color: context.colors.surface2, borderRadius: BorderRadius.circular(AppRadius.pill)),
+    child: Text(text, style: TextStyle(fontSize: 12, color: context.colors.sand)),
+  );
 
   Widget _todayCard(BuildContext context) {
     final c = context.colors;
     final next = _s.next;
+    final draft = context.watch<ActiveWorkoutState>().draft;
     final children = <Widget>[];
 
-    if (next == null) {
+    if (draft != null) {
       children.addAll([
-        Semantics(header: true, child: Text('Hoje', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.text))),
+        _eyebrow(context, 'Em andamento'),
+        const SizedBox(height: AppSpace.x1),
+        Semantics(
+          header: true,
+          child: Text(
+            draft.routineName,
+            style: TextStyle(fontSize: 21.6, height: 1.2, fontWeight: FontWeight.w800, color: c.text),
+          ),
+        ),
+        Text('Seu treino continua de onde parou.', style: muted(context)),
+        const SizedBox(height: AppSpace.x2),
+        AppButton.primary(
+          label: 'Continuar treino',
+          expand: true,
+          onPressed: () => context.go('/treinar/${draft.routineId}'),
+        ),
+      ]);
+    } else if (next == null) {
+      children.addAll([
+        Semantics(
+          header: true,
+          child: Text(
+            'Hoje',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.text),
+          ),
+        ),
         const EmptyState(
           compact: true,
           iconName: 'task-square',
@@ -275,17 +466,25 @@ class _StudentPanelState extends State<StudentPanel> {
         ),
       ]);
     } else {
-      final eyebrow = '${next.isFirstEver ? 'Seu primeiro treino' : 'Hoje'} · ${StudentHome.shortName(next.routineName)}';
+      final eyebrow =
+          '${next.isFirstEver ? 'Seu primeiro treino' : 'Hoje'} · ${StudentHome.shortName(next.routineName)}';
       final forged = StudentHome.forgedToday(_s, widget.achievements);
       final left = StudentHome.weekLeft(_s);
       children.addAll([
-        _eyebrow(context, eyebrow),
-        const SizedBox(height: AppSpace.x1),
-        Semantics(
-          header: true,
-          child: Text(next.routineName, style: TextStyle(fontSize: 21.6, height: 1.2, fontWeight: FontWeight.w800, color: c.text)),
-        ),
-        Text(next.planName, style: muted(context)),
+        if (_card case final card?)
+          ..._richCard(context, card, eyebrow, next.routineName)
+        else ...[
+          _eyebrow(context, eyebrow),
+          const SizedBox(height: AppSpace.x1),
+          Semantics(
+            header: true,
+            child: Text(
+              next.routineName,
+              style: TextStyle(fontSize: 21.6, height: 1.2, fontWeight: FontWeight.w800, color: c.text),
+            ),
+          ),
+          Text(next.planName, style: muted(context)),
+        ],
         if (forged != null)
           Align(
             alignment: Alignment.centerLeft,
@@ -295,14 +494,30 @@ class _StudentPanelState extends State<StudentPanel> {
                 link: true,
                 child: GestureDetector(
                   onTap: () => context.go('/conquistas'),
+                  // `.ach-hint`: a anilha que sai do molde se concluir o treino de hoje.
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
                     decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(AppRadius.pill)),
-                    child: Text(
-                      next.isFirstEver
-                          ? 'Hoje sai sua 1ª anilha: ${forged.title}'
-                          : 'Hoje sai a anilha de ${StudentHome.kg(forged.weightKg)} kg: ${forged.title}',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.text),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Plate(
+                          code: forged.code,
+                          kg: forged.weightKg,
+                          progress: forged.progress,
+                          earned: false,
+                          size: 30,
+                        ),
+                        const SizedBox(width: AppSpace.x1),
+                        Flexible(
+                          child: Text(
+                            next.isFirstEver
+                                ? 'Hoje sai sua 1ª anilha: ${forged.title}'
+                                : 'Hoje sai a anilha de ${StudentHome.kg(forged.weightKg)} kg: ${forged.title}',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.text),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -310,7 +525,11 @@ class _StudentPanelState extends State<StudentPanel> {
             ),
           ),
         const SizedBox(height: AppSpace.x2),
-        AppButton.primary(label: 'Começar treino', expand: true, onPressed: () => context.go('/treinar/${next.routineId}')),
+        AppButton.primary(
+          label: 'Começar treino',
+          expand: true,
+          onPressed: () => context.go('/treinar/${next.routineId}'),
+        ),
         if (left != null)
           Align(
             alignment: Alignment.centerLeft,
@@ -326,7 +545,10 @@ class _StudentPanelState extends State<StudentPanel> {
 
     final playlistUrl = widget.playlist == null ? null : safeHttpLink(widget.playlist!.url);
     children.addAll([
-      Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.x2), child: Container(height: 1, color: c.border)),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.x2),
+        child: Container(height: 1, color: c.border),
+      ),
       // Semana fixa de segunda a domingo, com o dia de hoje sempre destacado.
       Semantics(
         label: 'Dias da semana',
@@ -347,12 +569,14 @@ class _StudentPanelState extends State<StudentPanel> {
         runSpacing: 4,
         children: [
           Text.rich(
-            TextSpan(children: [
-              monoSpan(context, '${_s.trainedThisWeek}', size: 18.4, weight: FontWeight.w700),
-              TextSpan(text: ' de ', style: muted(context, 13.6)),
-              monoSpan(context, '$_goal', size: 13.6, weight: FontWeight.w700),
-              TextSpan(text: _goal == 1 ? ' treino na semana' : ' treinos na semana', style: muted(context, 13.6)),
-            ]),
+            TextSpan(
+              children: [
+                monoSpan(context, '${_s.trainedThisWeek}', size: 18.4, weight: FontWeight.w700),
+                TextSpan(text: ' de ', style: muted(context, 13.6)),
+                monoSpan(context, '$_goal', size: 13.6, weight: FontWeight.w700),
+                TextSpan(text: _goal == 1 ? ' treino na semana' : ' treinos na semana', style: muted(context, 13.6)),
+              ],
+            ),
           ),
           Text(
             _s.weeksOnTarget > 0
@@ -375,7 +599,9 @@ class _StudentPanelState extends State<StudentPanel> {
                 children: [
                   AssetIcon('play', size: 20, color: c.text),
                   const SizedBox(width: AppSpace.x1),
-                  Expanded(child: Text('Playlist do treino', style: TextStyle(color: c.text))),
+                  Expanded(
+                    child: Text('Playlist do treino', style: TextStyle(color: c.text)),
+                  ),
                   Text('Spotify ›', style: muted(context)),
                 ],
               ),
@@ -394,8 +620,8 @@ class _StudentPanelState extends State<StudentPanel> {
     final numberColor = day.trained
         ? c.onAccent
         : past || future
-            ? c.textFaint
-            : c.text;
+        ? c.textFaint
+        : c.text;
     const letters = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
     return Semantics(
       label: '${fmtDayMonth(day.date)}${day.trained ? ', treinou' : ''}${isToday ? ', hoje' : ''}',
@@ -409,10 +635,15 @@ class _StudentPanelState extends State<StudentPanel> {
         ),
         child: Column(
           children: [
-            Text(letters[day.date.weekday - 1],
-                style: mono(context, size: 10.4, weight: FontWeight.w600, color: day.trained ? c.onAccent : c.textFaint)),
+            Text(
+              letters[day.date.weekday - 1],
+              style: mono(context, size: 10.4, weight: FontWeight.w600, color: day.trained ? c.onAccent : c.textFaint),
+            ),
             const SizedBox(height: 2),
-            Text('${day.date.day}', style: mono(context, size: 14.4, weight: FontWeight.w700, color: numberColor)),
+            Text(
+              '${day.date.day}',
+              style: mono(context, size: 14.4, weight: FontWeight.w700, color: numberColor),
+            ),
           ],
         ),
       ),
@@ -420,37 +651,45 @@ class _StudentPanelState extends State<StudentPanel> {
   }
 
   Widget _cardHead(BuildContext context, String title, {Widget? trailing}) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpace.x2),
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: context.colors.text)),
-              ),
-            ),
-            ?trailing,
-          ],
-        ),
-      );
-
-  /// `.sh-more`: "Ver tudo ›", "Registrar ›".
-  Widget _more(BuildContext context, String label, String href, {bool accent = false}) => Semantics(
-        link: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => context.go(href),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: kMinTouch),
-            child: Center(
-              widthFactor: 1,
-              child: Text(label,
-                  style: TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w600, color: accent ? context.colors.accent : context.colors.textMuted)),
+    padding: const EdgeInsets.only(bottom: AppSpace.x2),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: context.colors.text),
             ),
           ),
         ),
-      );
+        ?trailing,
+      ],
+    ),
+  );
+
+  /// `.sh-more`: "Ver tudo ›", "Registrar ›".
+  Widget _more(BuildContext context, String label, String href, {bool accent = false}) => Semantics(
+    link: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => context.go(href),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: kMinTouch),
+        child: Center(
+          widthFactor: 1,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: accent ? context.colors.accent : context.colors.textMuted,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   Widget _dietCard(BuildContext context, DietToday diet) {
     final rows = [
@@ -461,12 +700,16 @@ class _StudentPanelState extends State<StudentPanel> {
     return HomeCard(
       children: [
         _cardHead(context, 'Dieta de hoje', trailing: _more(context, 'Registrar ›', '/dieta')),
-        Text.rich(TextSpan(children: [
-          monoSpan(context, fmtInt(_eatenKcal), size: 18.4, weight: FontWeight.w700),
-          TextSpan(text: ' de ', style: muted(context)),
-          monoSpan(context, fmtInt(diet.calories)),
-          unitSpan(context, 'kcal', 14),
-        ])),
+        Text.rich(
+          TextSpan(
+            children: [
+              monoSpan(context, fmtInt(_eatenKcal), size: 18.4, weight: FontWeight.w700),
+              TextSpan(text: ' de ', style: muted(context)),
+              monoSpan(context, fmtInt(diet.calories)),
+              unitSpan(context, 'kcal', 14),
+            ],
+          ),
+        ),
         const SizedBox(height: AppSpace.x1),
         for (final (i, (name, eaten, target)) in rows.indexed) ...[
           if (i > 0) const SizedBox(height: AppSpace.x1),
@@ -495,7 +738,12 @@ class _StudentPanelState extends State<StudentPanel> {
                 SizedBox(
                   width: 56,
                   child: Text.rich(
-                    TextSpan(children: [TextSpan(text: fmtInt(eaten)), unitSpan(context, '/${fmtInt(target)}g', 12)]),
+                    TextSpan(
+                      children: [
+                        TextSpan(text: fmtInt(eaten)),
+                        unitSpan(context, '/${fmtInt(target)}g', 12),
+                      ],
+                    ),
                     textAlign: TextAlign.right,
                     style: mono(context, size: 12),
                   ),
@@ -506,12 +754,14 @@ class _StudentPanelState extends State<StudentPanel> {
         ],
         const SizedBox(height: AppSpace.x2),
         Text.rich(
-          TextSpan(children: [
-            monoSpan(context, '$_mealsLogged', color: context.colors.textMuted),
-            const TextSpan(text: ' de '),
-            monoSpan(context, '${diet.mealCount}', color: context.colors.textMuted),
-            const TextSpan(text: ' refeições registradas'),
-          ]),
+          TextSpan(
+            children: [
+              monoSpan(context, '$_mealsLogged', color: context.colors.textMuted),
+              const TextSpan(text: ' de '),
+              monoSpan(context, '${diet.mealCount}', color: context.colors.textMuted),
+              const TextSpan(text: ' refeições registradas'),
+            ],
+          ),
           style: muted(context, 12.8),
         ),
       ],
@@ -522,15 +772,21 @@ class _StudentPanelState extends State<StudentPanel> {
     final c = context.colors;
     return HomeCard(
       children: [
-        _cardHead(context, 'Comece por aqui',
-            trailing: Text('$doneSteps/${_steps.length}', style: mono(context, color: c.textMuted))),
+        _cardHead(
+          context,
+          'Comece por aqui',
+          trailing: Text('$doneSteps/${_steps.length}', style: mono(context, color: c.textMuted)),
+        ),
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.pill),
           child: Container(
             height: 6,
             color: c.surface2,
             alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(widthFactor: frac(doneSteps, _steps.length), child: Container(color: c.accent)),
+            child: FractionallySizedBox(
+              widthFactor: frac(doneSteps, _steps.length),
+              child: Container(color: c.accent),
+            ),
           ),
         ),
         const SizedBox(height: AppSpace.x1),
@@ -543,7 +799,9 @@ class _StudentPanelState extends State<StudentPanel> {
               child: Container(
                 constraints: const BoxConstraints(minHeight: 56),
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.x1),
-                decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: c.border))),
+                decoration: BoxDecoration(
+                  border: i == 0 ? null : Border(top: BorderSide(color: c.border)),
+                ),
                 child: Row(
                   children: [
                     Container(
@@ -562,11 +820,16 @@ class _StudentPanelState extends State<StudentPanel> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(step.title,
-                              style: step.done
-                                  ? TextStyle(
-                                      color: c.textMuted, fontWeight: FontWeight.w600, decoration: TextDecoration.lineThrough)
-                                  : TextStyle(color: c.text, fontWeight: FontWeight.w700)),
+                          Text(
+                            step.title,
+                            style: step.done
+                                ? TextStyle(
+                                    color: c.textMuted,
+                                    fontWeight: FontWeight.w600,
+                                    decoration: TextDecoration.lineThrough,
+                                  )
+                                : TextStyle(color: c.text, fontWeight: FontWeight.w700),
+                          ),
                           Text(step.detail, style: muted(context, 12)),
                         ],
                       ),
@@ -586,7 +849,10 @@ class _StudentPanelState extends State<StudentPanel> {
 
   Widget _evolutionCard(BuildContext context) {
     final c = context.colors;
-    final href = switch (_tab) { _Tab.constancy => '/historico', _Tab.achievements => '/conquistas' };
+    final href = switch (_tab) {
+      _Tab.constancy => '/historico',
+      _Tab.achievements => '/conquistas',
+    };
     return HomeCard(
       children: [
         _cardHead(context, 'Sua evolução', trailing: _more(context, 'Ver tudo ›', href)),
@@ -597,7 +863,10 @@ class _StudentPanelState extends State<StudentPanel> {
             decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(AppRadius.pill)),
             child: Row(
               children: [
-                for (final (i, (tab, label)) in const [(_Tab.constancy, 'Constância'), (_Tab.achievements, 'Conquistas')].indexed) ...[
+                for (final (i, (tab, label)) in const [
+                  (_Tab.constancy, 'Constância'),
+                  (_Tab.achievements, 'Conquistas'),
+                ].indexed) ...[
                   if (i > 0) const SizedBox(width: 2),
                   Expanded(
                     child: Semantics(
@@ -615,11 +884,14 @@ class _StudentPanelState extends State<StudentPanel> {
                             color: _tab == tab ? c.accent : Colors.transparent,
                             borderRadius: BorderRadius.circular(AppRadius.pill),
                           ),
-                          child: Text(label,
-                              style: TextStyle(
-                                  fontSize: 12.8,
-                                  fontWeight: FontWeight.w600,
-                                  color: _tab == tab ? c.onAccent : c.textMuted)),
+                          child: Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: 12.8,
+                              fontWeight: FontWeight.w600,
+                              color: _tab == tab ? c.onAccent : c.textMuted,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -644,10 +916,16 @@ class _StudentPanelState extends State<StudentPanel> {
           padding: const EdgeInsets.fromLTRB(0, AppSpace.x3, 0, AppSpace.x1),
           child: Column(
             children: [
-              Text('Ainda sem treinos', style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
+              Text(
+                'Ainda sem treinos',
+                style: TextStyle(fontWeight: FontWeight.w700, color: c.text),
+              ),
               const SizedBox(height: 4),
-              Text('Aqui aparecem seus treinos por semana a partir do primeiro.',
-                  textAlign: TextAlign.center, style: muted(context)),
+              Text(
+                'Aqui aparecem seus treinos por semana a partir do primeiro.',
+                textAlign: TextAlign.center,
+                style: muted(context),
+              ),
             ],
           ),
         ),
@@ -658,56 +936,71 @@ class _StudentPanelState extends State<StudentPanel> {
     return [
       Padding(
         padding: const EdgeInsets.only(bottom: AppSpace.x1),
-        child: Text.rich(TextSpan(children: [
-          monoSpan(context, '$total', size: 30.4, weight: FontWeight.w700),
-          TextSpan(text: '  dias de treino nas últimas ${_weeks.length} semanas', style: muted(context)),
-        ])),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              monoSpan(context, '$total', size: 30.4, weight: FontWeight.w700),
+              TextSpan(text: '  dias de treino nas últimas ${_weeks.length} semanas', style: muted(context)),
+            ],
+          ),
+        ),
       ),
       Semantics(
         label: _weeks.map((w) => 'semana de ${fmtDayMonth(w.$1)}: ${w.$2}').join(', '),
         excludeSemantics: true,
         child: SizedBox(
           height: 160,
-          child: LayoutBuilder(builder: (context, box) {
-            const labelH = 20.0;
-            final areaH = box.maxHeight - labelH;
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: AppSpace.x2),
-                  child: Row(
-                    children: [
-                      for (final (i, (monday, count)) in _weeks.indexed) ...[
-                        if (i > 0) const SizedBox(width: AppSpace.x1),
-                        Expanded(child: _weekBar(context, monday, count, top, areaH, monday == currentMonday)),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              const labelH = 20.0;
+              final areaH = box.maxHeight - labelH;
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: AppSpace.x2),
+                    child: Row(
+                      children: [
+                        for (final (i, (monday, count)) in _weeks.indexed) ...[
+                          if (i > 0) const SizedBox(width: AppSpace.x1),
+                          Expanded(child: _weekBar(context, monday, count, top, areaH, monday == currentMonday)),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                // `.sh-goal`: a linha da meta sobre a área das barras.
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: labelH + areaH * frac(_goal, top),
-                  child: Stack(clipBehavior: Clip.none, children: [
-                    DashedLine(color: c.textFaint),
-                    Positioned(left: 0, top: -14, child: Text('$_goal', style: mono(context, size: 10.4, color: c.textFaint))),
-                  ]),
-                ),
-              ],
-            );
-          }),
+                  // `.sh-goal`: a linha da meta sobre a área das barras.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: labelH + areaH * frac(_goal, top),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        DashedLine(color: c.textFaint),
+                        Positioned(
+                          left: 0,
+                          top: -14,
+                          child: Text('$_goal', style: mono(context, size: 10.4, color: c.textFaint)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
       Padding(
         padding: const EdgeInsets.only(top: AppSpace.x2),
         child: Text.rich(
-          TextSpan(children: [
-            const TextSpan(text: 'Linha tracejada = meta de '),
-            monoSpan(context, '$_goal', color: c.textMuted),
-            const TextSpan(text: ' por semana.'),
-          ]),
+          TextSpan(
+            children: [
+              const TextSpan(text: 'Linha tracejada = meta de '),
+              monoSpan(context, '$_goal', color: c.textMuted),
+              const TextSpan(text: ' por semana.'),
+            ],
+          ),
           style: muted(context, 12.8),
         ),
       ),
@@ -722,7 +1015,9 @@ class _StudentPanelState extends State<StudentPanel> {
       children: [
         Container(
           height: areaH,
-          decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: c.border)),
+          ),
           alignment: Alignment.bottomCenter,
           child: FractionallySizedBox(
             widthFactor: 0.6,
@@ -758,29 +1053,17 @@ class _StudentPanelState extends State<StudentPanel> {
     );
   }
 
-  // ponytail: a barra com as anilhas e a anilha no molde (PlateArt) são o desenho de
-  // /conquistas e chegam com ele na F3; aqui ficam o total, a contagem e o progresso.
   List<Widget> _achievementsTab(BuildContext context) {
     final c = context.colors;
     final all = widget.achievements;
     return [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Text.rich(TextSpan(children: [
-              monoSpan(context, StudentHome.kg(StudentHome.barTotal(all)), size: 30, weight: FontWeight.w800),
-              TextSpan(text: ' kg na barra', style: muted(context, 16)),
-            ])),
-          ),
-          Text('${all.where((a) => a.unlocked).length} de ${all.length}\nanilhas',
-              textAlign: TextAlign.right, style: mono(context, size: 12, color: c.textMuted)),
-        ],
-      ),
+      BarCard(achievements: all, small: true),
       Padding(
         padding: const EdgeInsets.fromLTRB(0, AppSpace.x2, 0, 4),
-        child: Text('NO MOLDE',
-            style: mono(context, size: 11, weight: FontWeight.w700, color: c.textMuted).copyWith(letterSpacing: 0.9)),
+        child: Text(
+          'NO MOLDE',
+          style: mono(context, size: 11, weight: FontWeight.w700, color: c.textMuted).copyWith(letterSpacing: 0.9),
+        ),
       ),
       for (final a in _closest)
         Semantics(
@@ -790,34 +1073,50 @@ class _StudentPanelState extends State<StudentPanel> {
             onTap: () => context.go('/conquistas'),
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: AppSpace.x1),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: c.border))),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: c.border)),
+              ),
+              // `.ach-near`: anilha de 52 à esquerda, título, progresso, descrição e o medidor.
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(children: [
-                            TextSpan(text: '${a.title} · '),
-                            monoSpan(context, StudentHome.kg(a.weightKg), weight: FontWeight.w700, size: 14),
-                            const TextSpan(text: ' kg'),
-                          ]),
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.text),
+                  Plate(code: a.code, kg: a.weightKg, progress: a.progress, earned: false, size: 52),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(text: '${a.title} · '),
+                                    monoSpan(context, StudentHome.kg(a.weightKg), weight: FontWeight.w700, size: 14),
+                                    const TextSpan(text: ' kg'),
+                                  ],
+                                ),
+                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.text),
+                              ),
+                            ),
+                            Text(StudentHome.progress(a), style: mono(context, size: 12, color: c.textMuted)),
+                          ],
                         ),
-                      ),
-                      Text(StudentHome.progress(a), style: mono(context, size: 12, color: c.textMuted)),
-                    ],
-                  ),
-                  Text(a.description, style: muted(context, 12)),
-                  const SizedBox(height: 4),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    child: Container(
-                      height: 6,
-                      color: c.raise,
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(widthFactor: frac(a.current, a.target), child: Container(color: c.accent)),
+                        Text(a.description, style: muted(context, 12)),
+                        const SizedBox(height: 4),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          child: Container(
+                            height: 6,
+                            color: c.raise,
+                            alignment: Alignment.centerLeft,
+                            child: FractionallySizedBox(
+                              widthFactor: frac(a.current, a.target),
+                              child: Container(color: c.accent),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -833,8 +1132,10 @@ class _StudentPanelState extends State<StudentPanel> {
       if (series.length < 2) return null;
       final d = series.last - series.first;
       if (d == 0) return null;
-      return Text('${d > 0 ? '+' : '−'}${fmtNum(d.abs())}',
-          style: mono(context, size: 12.8, color: context.colors.textMuted));
+      return Text(
+        '${d > 0 ? '+' : '−'}${fmtNum(d.abs())}',
+        style: mono(context, size: 12.8, color: context.colors.textMuted),
+      );
     }
 
     Widget metric(String label, List<double> values, List<String> labels, String unit, String aria) {
@@ -849,10 +1150,14 @@ class _StudentPanelState extends State<StudentPanel> {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                Text.rich(TextSpan(children: [
-                  monoSpan(context, fmtNum(values.last), size: 18.4, weight: FontWeight.w700),
-                  unitSpan(context, unit, 18.4),
-                ])),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      monoSpan(context, fmtNum(values.last), size: 18.4, weight: FontWeight.w700),
+                      unitSpan(context, unit, 18.4),
+                    ],
+                  ),
+                ),
                 if (dl != null) ...[const SizedBox(width: 4), dl],
               ],
             ),
@@ -866,11 +1171,15 @@ class _StudentPanelState extends State<StudentPanel> {
     return HomeCard(
       children: [
         _cardHead(context, 'Corpo', trailing: _more(context, 'Ver tudo ›', '/evolucao')),
-        AutoGrid(minWidth: 160, gap: AppSpace.x2, children: [
-          if (body.weight.isNotEmpty) metric('Peso', body.weight, body.weightLabels, 'kg', 'Peso nas medições'),
-          if (body.fat.isNotEmpty)
-            metric('Gordura · fita', body.fat, body.fatLabels, '%', 'Percentual de gordura nas medições'),
-        ]),
+        AutoGrid(
+          minWidth: 160,
+          gap: AppSpace.x2,
+          children: [
+            if (body.weight.isNotEmpty) metric('Peso', body.weight, body.weightLabels, 'kg', 'Peso nas medições'),
+            if (body.fat.isNotEmpty)
+              metric('Gordura · fita', body.fat, body.fatLabels, '%', 'Percentual de gordura nas medições'),
+          ],
+        ),
       ],
     );
   }
@@ -878,7 +1187,10 @@ class _StudentPanelState extends State<StudentPanel> {
   Widget _trainerCard(BuildContext context, MyTrainer trainer) {
     final c = context.colors;
     final appointment = _appointment;
-    final avatarFallback = Text(initials(trainer.name), style: TextStyle(fontWeight: FontWeight.w800, color: c.sand));
+    final avatarFallback = Text(
+      initials(trainer.name),
+      style: TextStyle(fontWeight: FontWeight.w800, color: c.sand),
+    );
     return HomeCard(
       children: [
         Row(
@@ -890,8 +1202,13 @@ class _StudentPanelState extends State<StudentPanel> {
                 color: c.surface2,
                 alignment: Alignment.center,
                 child: trainer.avatarUrl != null
-                    ? Image.network(trainer.avatarUrl!,
-                        width: 48, height: 48, fit: BoxFit.cover, errorBuilder: (_, _, _) => avatarFallback)
+                    ? Image.network(
+                        trainer.avatarUrl!,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => avatarFallback,
+                      )
                     : ExcludeSemantics(child: avatarFallback),
               ),
             ),
@@ -902,14 +1219,19 @@ class _StudentPanelState extends State<StudentPanel> {
                 children: [
                   Semantics(
                     header: true,
-                    child: Text(trainer.name, style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
+                    child: Text(
+                      trainer.name,
+                      style: TextStyle(fontWeight: FontWeight.w700, color: c.text),
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text.rich(
-                    TextSpan(children: [
-                      const TextSpan(text: 'seu personal desde '),
-                      monoSpan(context, fmtDayMonth(trainer.linkedSince), size: 12.8, color: c.textMuted),
-                    ]),
+                    TextSpan(
+                      children: [
+                        const TextSpan(text: 'seu personal desde '),
+                        monoSpan(context, fmtDayMonth(trainer.linkedSince), size: 12.8, color: c.textMuted),
+                      ],
+                    ),
                     style: muted(context, 12.8),
                   ),
                 ],
@@ -934,8 +1256,10 @@ class _StudentPanelState extends State<StudentPanel> {
                         ? Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text((appointment.notes ?? '').trim().isEmpty ? 'Próxima consulta' : appointment.notes!,
-                                  style: muted(context, 13.6)),
+                              Text(
+                                (appointment.notes ?? '').trim().isEmpty ? 'Próxima consulta' : appointment.notes!,
+                                style: muted(context, 13.6),
+                              ),
                               Text(
                                 '${kWeekdayAbbrPt[appointment.startsAt.weekday - 1]} ${fmtDayMonth(appointment.startsAt)} · ${fmtTime(appointment.startsAt)}',
                                 style: mono(context, size: 13.6, weight: FontWeight.w700),
@@ -957,10 +1281,14 @@ class _StudentPanelState extends State<StudentPanel> {
         Row(
           children: [
             if (trainer.whatsappUrl != null) ...[
-              Expanded(child: AppButton(label: 'WhatsApp', expand: true, onPressed: () => openExternal(trainer.whatsappUrl))),
+              Expanded(
+                child: AppButton(label: 'WhatsApp', expand: true, onPressed: () => openExternal(trainer.whatsappUrl)),
+              ),
               const SizedBox(width: AppSpace.x1),
             ],
-            Expanded(child: AppButton(label: 'Agenda', expand: true, onPressed: () => context.go('/agenda'))),
+            Expanded(
+              child: AppButton(label: 'Agenda', expand: true, onPressed: () => context.go('/agenda')),
+            ),
           ],
         ),
       ],

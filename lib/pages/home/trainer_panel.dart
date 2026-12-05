@@ -13,7 +13,9 @@ import '../../theme/tokens.dart';
 import '../../widgets/buttons.dart';
 import 'home_widgets.dart';
 import 'nutritionist_panel.dart' show appointmentRow;
-import 'student_alerts.dart';
+import '../../api/training_api.dart';
+import '../../training/plan_editing.dart';
+import '../plans/students_logic.dart';
 
 /// `TrainerHomePanel`: números da carteira, agenda (dia ou semana), últimas atividades,
 /// adesão por faixa, treinos por dia, avaliações a vencer e convites pendentes.
@@ -38,7 +40,7 @@ class TrainerPanel extends StatefulWidget {
 }
 
 class _TrainerPanelState extends State<TrainerPanel> {
-  List<StudentStatus> _attention = const [];
+  List<RosterStatus> _attention = const [];
   List<Appointment> _today = const [];
   List<Appointment> _week = const [];
   bool _weekView = true;
@@ -59,15 +61,15 @@ class _TrainerPanelState extends State<TrainerPanel> {
     final api = DashboardApi(context.read<ApiClient>());
     final end = DateTime(_weekStart.year, _weekStart.month, _weekStart.day + 7).subtract(const Duration(microseconds: 1));
     final rosterF = api.studentRoster();
-    final limitsF = api.alertLimits();
+    final limitsF = TrainingApi(context.read<ApiClient>()).getProfessionalPreferences();
     final scheduleF = api.schedule(_weekStart, end);
     final linksF = api.pendingLinks();
     final assistedF = api.pendingAssisted();
 
-    final limits = (await limitsF).value ?? const AlertLimits();
+    final limits = (await limitsF).value ?? const ProfessionalPreferences();
     final roster = (await rosterF).value ?? const <StudentRosterItem>[];
     final today = dayOf(DateTime.now());
-    final statuses = [for (final s in roster) evaluateStudent(s, limits, today)];
+    final statuses = [for (final s in roster) evaluateRoster(s, limits, today)];
     final attention = statuses.where((s) => s.needsAttention).toList()
       ..sort((a, b) => b.score != a.score ? b.score.compareTo(a.score) : a.student.name.compareTo(b.student.name));
 
@@ -92,9 +94,9 @@ class _TrainerPanelState extends State<TrainerPanel> {
     final due = [
       for (final s in statuses)
         if (s.assessmentAgeDays != null &&
-            limits.assessmentDays - s.assessmentAgeDays! >= 0 &&
-            limits.assessmentDays - s.assessmentAgeDays! <= TrainerPanel.dueWindow)
-          (s.student, limits.assessmentDays - s.assessmentAgeDays!),
+            limits.alertAssessmentDays - s.assessmentAgeDays! >= 0 &&
+            limits.alertAssessmentDays - s.assessmentAgeDays! <= TrainerPanel.dueWindow)
+          (s.student, limits.alertAssessmentDays - s.assessmentAgeDays!),
     ]..sort((a, b) => a.$2.compareTo(b.$2));
 
     final week = ((await scheduleF).value ?? const <Appointment>[]).where((a) => a.isOpen).toList()

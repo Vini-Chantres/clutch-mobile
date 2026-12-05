@@ -1,4 +1,5 @@
 import '../../api/dashboard_api.dart';
+import '../../app/format.dart';
 import '../../training/plan_editing.dart';
 
 /// `StudentAlerts.cs` completo (Meus alunos): alertas com o tipo, atalho do momento e os
@@ -57,15 +58,6 @@ int? daysSince(DateTime? at, DateTime today) {
   return days < 0 ? 0 : days;
 }
 
-/// `Math.Round` do .NET: o meio vai para o par.
-int _roundHalfEven(double v) {
-  final f = v.floor();
-  final diff = v - f;
-  if (diff > 0.5) return f + 1;
-  if (diff < 0.5) return f;
-  return f.isEven ? f : f + 1;
-}
-
 /// `StudentAlerts.Evaluate`. [latePaymentDays]: cobrança atrasada mais antiga; 0 = em dia.
 RosterStatus evaluateRoster(StudentRosterItem s, ProfessionalPreferences limits, DateTime today,
     {int latePaymentDays = 0}) {
@@ -96,7 +88,7 @@ RosterStatus evaluateRoster(StudentRosterItem s, ProfessionalPreferences limits,
   }
 
   if (hasPlan && planAge != null && planAge >= limits.alertPlanStaleDays) {
-    alerts.add(RosterAlert(RosterAlertKind.stalePlan, 'Plano há ${_roundHalfEven(planAge / 7)} semanas', false, 2));
+    alerts.add(RosterAlert(RosterAlertKind.stalePlan, 'Plano há ${roundHalfEven(planAge / 7)} semanas', false, 2));
   }
 
   if (assessment == null) {

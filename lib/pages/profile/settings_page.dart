@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/format.dart';
 import '../../api/api_client.dart';
 import '../../api/user_api.dart';
 import '../../auth/auth_state.dart';
@@ -42,13 +43,6 @@ String? validatePasswordChange(String newPassword, String confirmation) {
   if (newPassword.length < 8) return 'A nova senha deve ter ao menos 8 caracteres.';
   if (newPassword != confirmation) return 'A confirmação de senha não confere.';
   return null;
-}
-
-/// `Math.Round` do .NET (meio vai para o par): 3,5 → 4 e 2,5 → 2.
-int roundHalfEven(double v) {
-  final r = v.roundToDouble();
-  if ((v - v.truncateToDouble()).abs() == 0.5 && r % 2 != 0) return (r - v.sign).toInt();
-  return r.toInt();
 }
 
 /// Nome do arquivo de "Baixar meus dados".

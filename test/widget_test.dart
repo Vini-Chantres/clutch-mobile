@@ -340,6 +340,8 @@ void main() {
         '/treinos-padrao', '/alunos', '/alunos/66666666-6666-6666-6666-666666666666/treinos',
         '/alunos/66666666-6666-6666-6666-666666666666/estatisticas', '/alunos/66666666-6666-6666-6666-666666666666/evolucao',
         '/alunos/66666666-6666-6666-6666-666666666666/historico',
+        '/dieta', '/dietas-padrao', '/alunos/66666666-6666-6666-6666-666666666666/dieta',
+        '/pacientes/77777777-7777-7777-7777-777777777777/dieta',
       ]) {
         GoRouter.of(tester.element(find.byType(Scaffold).first)).go(path);
         // pump com tempo, não pumpAndSettle: o carrossel de cupons e o Skeleton animam sem fim.

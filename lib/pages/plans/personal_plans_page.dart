@@ -26,6 +26,7 @@ import '../plan_builder/plan_pages.dart' show StudentPlansPage;
 import '../progress/evolution_pages.dart' show StudentProgressPage;
 import '../progress/statistics_page.dart' show StatisticsPage;
 import '../system_pages.dart';
+import '../diet/diet_page.dart';
 import 'plans_embeds.dart';
 import 'students_logic.dart';
 import 'student_history.dart';
@@ -505,8 +506,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
               Text('A dieta é da nutricionista vinculada: você vê, mas não edita.', style: TextStyle(color: c.textMuted)),
               const SizedBox(height: AppSpace.x2),
             ],
-            // DietPage(ownerId: student.studentId, embedded: true) chega na F4.
-            const FuturePhaseEmbed(4),
+            DietPage(key: ValueKey(student.studentId), ownerId: student.studentId, embedded: true),
           ],
         );
       case StudentTab.financeiro:

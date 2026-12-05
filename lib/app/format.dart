@@ -65,3 +65,10 @@ String formatWhatsapp(String? digits) {
     _ => d,
   };
 }
+
+/// `Math.Round` do .NET (meio vai para o par): 3,5 → 4 e 2,5 → 2.
+int roundHalfEven(double v) {
+  final r = v.roundToDouble();
+  if ((v - v.truncateToDouble()).abs() == 0.5 && r % 2 != 0) return (r - v.sign).toInt();
+  return r.toInt();
+}

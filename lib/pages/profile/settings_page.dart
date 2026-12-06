@@ -2,10 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/file_save.dart';
 import '../../app/format.dart';
 import '../../api/api_client.dart';
 import '../../api/user_api.dart';
@@ -242,12 +242,7 @@ class _SettingsPageState extends State<SettingsPage> {
         setState(() => _exportError = result.error);
         return;
       }
-      // No celular, "baixar" é a folha de compartilhar: salvar em Arquivos, mandar etc.
-      final name = exportFileName(DateTime.now());
-      await SharePlus.instance.share(ShareParams(
-        files: [XFile.fromData(result.value!, mimeType: 'application/json', name: name)],
-        fileNameOverrides: [name],
-      ));
+      await saveBytes(result.value!, exportFileName(DateTime.now()), 'application/json');
     } catch (_) {
       if (mounted) setState(() => _exportError = 'Não foi possível baixar seus dados.');
     } finally {

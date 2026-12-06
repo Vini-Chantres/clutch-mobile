@@ -126,6 +126,11 @@ como folha de baixo (o padrão do celular no APP). `roundHalfEven` (o `Math.Roun
 ### F5 — Avaliação
 `/avaliacao` (e as variantes de aluno e paciente), `/avaliacao/presencial` (fluxo presencial com as 10 seções),
 `/avaliacao/{id}/apresentacao`, `/autoavaliacao`, comparação, comentários, download do laudo em PDF.
+**Feito** (PR da F5), com o enquadramento da foto do APP `7f6d02e` (`PhotoCropper`). Diferenças: a foto enquadrada
+sai em PNG (o `dart:ui` só codifica PNG; a API regrava tudo em WebP); "baixar PDF" abre a folha de compartilhar do
+sistema; a presencial só tem o layout de celular (sem menu lateral, duas colunas nem atalhos de teclado físico); a
+autoavaliação abre direto a câmera, as fotos extras da presencial vêm da galeria. Os rascunhos (presencial em
+camelCase, autoavaliação em PascalCase, como o APP grava) passam do site para o app e vice-versa.
 
 ### F6 — Agenda e solicitações
 `/agenda`, `/solicitacoes`.
@@ -155,6 +160,6 @@ Actions hospedadas pelo GitHub não estão disponíveis na conta.
 3. **Páginas novas no APP durante a migração:** a referência é congelada em `efb806a`. O que entrar na `dev` do APP
    depois disso vai para uma lista e entra no fim de cada fase.
    Lista (conferida em 05/12/2026, APP `6bc069f`):
-   - `7f6d02e` enquadrar a foto antes de enviar (`PhotoCropper`, `photo-crop.js`): entra na F5, ainda não portada.
+   - `7f6d02e` enquadrar a foto antes de enviar (`PhotoCropper`, `photo-crop.js`): portado na F5.
    - `9f5055e` treino de endurance feito no app e "Enviar para o relógio" (`EnduranceRun`): entra na F7.
-   Nenhuma toca as telas já portadas (F0–F4).
+   Nenhuma toca as telas já portadas (F0–F5).

@@ -26,6 +26,7 @@ import '../plan_builder/plan_pages.dart' show StudentPlansPage;
 import '../progress/evolution_pages.dart' show StudentProgressPage;
 import '../progress/statistics_page.dart' show StatisticsPage;
 import '../system_pages.dart';
+import '../assessment/avaliacao_fisica_page.dart';
 import '../diet/diet_page.dart';
 import 'plans_embeds.dart';
 import 'students_logic.dart';
@@ -529,8 +530,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
           ],
         );
       case StudentTab.avaliacao:
-        // AvaliacaoFisica(studentId: student.studentId, embedded: true) chega na F5.
-        return const FuturePhaseEmbed(5);
+        return AvaliacaoFisicaPage(key: ValueKey(student.studentId), studentId: student.studentId, embedded: true);
     }
   }
 

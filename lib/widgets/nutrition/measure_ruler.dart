@@ -142,7 +142,11 @@ class _MeasureRulerState extends State<MeasureRuler> {
             _pm('−', 'Diminuir', -w.step),
             const SizedBox(width: AppSpace.x1),
             Expanded(
-              child: Row(
+              // Em 390 px o número de 48 com a unidade não cabe entre os botões: encolhe.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
@@ -170,6 +174,7 @@ class _MeasureRulerState extends State<MeasureRuler> {
                   ),
                   Text.rich(unitSpan(context, w.unit, size)),
                 ],
+              ),
               ),
             ),
             const SizedBox(width: AppSpace.x1),

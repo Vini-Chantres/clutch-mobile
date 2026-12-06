@@ -89,11 +89,18 @@ Páginas: `/login`, `/register`, `/esqueci-minha-senha`, `/reset-password`, `/ve
 `/termos`, `/privacidade`.
 **Testes:** o refresh concorrente faz uma única chamada; 401 sem refresh limpa a sessão; o envelope e as
 mensagens de erro saem iguais ao `ApiCall`.
+**Feito** (PR da F1). Fica para a F10: abrir no app os links dos e-mails (`/reset-password?token=`,
+`/verify-email#code=`, `/c/{Code}`), que exigem App Links/Universal Links no domínio. Até lá, esses links
+abrem o site, e no app o código é digitado.
 
 ### F2 — Início, perfil e vínculos
 `/inicio` (painéis de aluno, personal, nutricionista e gestor, cupons, playlist), `/perfil`, `/configuracoes`,
 `/notificacoes`, `/vinculos`, `/meu-personal`, `/meu-nutricionista`, `/treino-e-dieta`, `/academias`, `/gestao`,
 `/pacientes`, `/profissionais`, `/profissionais/{id}/avaliacoes`, `/noticias`, `/noticias/{id}`.
+**Feito** (PR da F2), junto com o sino de notificações e os contadores do menu. `/academias` e `/gestao` seguem
+com o papel desligado, como no APP. Ficam para a F3: o card rico do treino de hoje (foto, tempo, mapa muscular), o
+card "Em andamento" e o desenho das anilhas na aba Conquistas do início; e o descarte do treino em andamento ao
+excluir a conta. "Baixar meus dados" abre a folha de compartilhar do celular; a foto de perfil vem só da galeria.
 
 ### F3 — Treino (a maior)
 `/treinos`, `/treinos/{id}`, `/treinar/{routineId}` (1.826 linhas: cronômetro, descanso, séries, circuitos,
@@ -103,6 +110,10 @@ rascunho no aparelho, `ActiveWorkoutBar`), `/historico`, `/estatisticas`, `/evol
 `ExercisePicker`, `WorkoutShareSheet`.
 **Testes:** a lógica pura de `TrainingVolume`, `SetTypes`, `TrainingMethods`, `SessionCircuits` e
 `WorkoutDraft`, portada junto com os testes do APP que já cobrem essas regras.
+**Feito** (PR da F3). Fora do APP de propósito: sem arrastar e soltar (rotinas, cards, pastas) — "Mover" e as
+setas cobrem; vídeo do exercício abre no player do sistema; notificação do fim do descanso só é agendada com o app
+em segundo plano; forja e anilhas sem as faíscas/brilho do CSS. `flutter_local_notifications` fica na 22.x porque a
+23 exige o Android SDK 37, que o SDK do MAUI (em Program Files) ainda não tem.
 
 ### F4 — Dieta
 `/dieta` (e as variantes de aluno, paciente e admin), `/dietas-padrao`, `DietEditor`, `DietMesa` (3D),

@@ -2,11 +2,19 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'dart:async';
+
+import '../api/api_client.dart';
+import '../api/links_api.dart';
 import '../auth/auth_state.dart';
+import '../pages/train/active_workout_bar.dart';
+import '../widgets/confirmation.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import '../widgets/brand_mark.dart';
 import 'nav_menu.dart';
+import 'notification_bell.dart';
+import 'terms_gate.dart';
 
 /// `MainLayout` no celular (≤ 640 px no APP): faixa de 56 com o lockup à esquerda e o
 /// botão do menu à direita; o menu abre como painel logo abaixo da faixa e fecha ao
@@ -23,6 +31,77 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   bool _menuOpen = false;
+  StreamSubscription<(String, String)>? _billing;
+
+  /// Telas que o profissional sem plano ainda alcança: as de cobrança e o perfil.
+  static const _openWithoutPlan = ['planos', 'assinatura', 'perfil', 'login'];
+
+  @override
+  void initState() {
+    super.initState();
+    _billing = context.read<BillingGate>().paymentRequired.listen(_onPaymentRequired);
+    _loadCounters();
+  }
+
+  NavCounters _counters = const NavCounters();
+
+  /// `NavMenu.OnInitializedAsync`: "Meu personal" do nutricionista e os contadores de
+  /// solicitações e consultas. Falha aqui só deixa o contador em zero.
+  Future<void> _loadCounters() async {
+    final api = context.read<ApiClient>();
+    final role = context.read<AuthState>().currentUser?.role;
+    var showMyPersonal = false;
+    var requests = 0, appointments = 0;
+
+    // O aluno vê Personal e Nutricionista sempre: só o nutricionista depende do vínculo.
+    if (role == Roles.nutritionist) {
+      showMyPersonal = await LinksApi(api).nutritionistHasPersonal();
+    }
+    // Admin não participa de solicitação; agenda é só de aluno e personal.
+    if (role == Roles.student || role == Roles.personal || role == Roles.nutritionist) {
+      final result = await api.call('GET', 'api/solicitacoes/pendentes', parse: (d) => d as int);
+      if (result.isSuccess) requests = result.value ?? 0;
+    }
+    if (role == Roles.student || role == Roles.personal) {
+      final result = await api.call('GET', 'api/agenda/pendentes', parse: (d) => (d as List).length);
+      if (result.isSuccess) appointments = result.value ?? 0;
+    }
+    if (!mounted) return;
+    setState(() => _counters =
+        NavCounters(pendingRequests: requests, pendingAppointments: appointments, showMyPersonal: showMyPersonal));
+  }
+
+  @override
+  void dispose() {
+    _billing?.cancel();
+    super.dispose();
+  }
+
+  /// 402 da API (`MainLayout.OnPaymentRequired`): sem assinatura vai aos planos; limite do
+  /// plano pergunta se quer ver os planos.
+  Future<void> _onPaymentRequired((String, String) event) async {
+    final (code, message) = event;
+    if (!mounted) return;
+    if (code == BillingGate.subscriptionRequired) {
+      _goToPlansUnlessOpen();
+      return;
+    }
+    // O título já diz "Limite do plano"; a mensagem da API começa com o mesmo prefixo.
+    const prefix = 'Limite do plano: ';
+    var detail = message.startsWith(prefix) ? message.substring(prefix.length) : message;
+    if (detail.isNotEmpty) detail = detail[0].toUpperCase() + detail.substring(1);
+    if (code == BillingGate.planLimit &&
+        await askConfirmation(context,
+            title: 'Limite do plano', message: detail, confirmLabel: 'Ver planos', cancelLabel: 'Manter como está') &&
+        mounted) {
+      context.go('/planos');
+    }
+  }
+
+  void _goToPlansUnlessOpen() {
+    final path = widget.location.startsWith('/') ? widget.location.substring(1) : widget.location;
+    if (!_openWithoutPlan.any(path.startsWith)) context.go('/planos');
+  }
 
   @override
   void didUpdateWidget(MainShell old) {
@@ -36,11 +115,13 @@ class _MainShellState extends State<MainShell> {
     context.go(href);
   }
 
-  // A F3 acrescenta aqui a pergunta do treino em andamento antes de sair.
-  void _logout() {
+  /// Com treino em andamento, pergunta antes (Finalizar e sair / Descartar e sair).
+  Future<void> _logout() async {
     setState(() => _menuOpen = false);
-    context.read<AuthState>().clear();
-    context.go('/login');
+    if (!await resolveWorkoutBeforeLogout(context) || !mounted) return;
+    final auth = context.read<AuthState>();
+    await auth.logout();
+    if (mounted && !auth.isAuthenticated) context.go('/login');
   }
 
   @override
@@ -57,7 +138,8 @@ class _MainShellState extends State<MainShell> {
       },
       child: Scaffold(
         backgroundColor: c.bg,
-        body: Column(
+        // O portão dos Termos cobre a tela inteira, faixa e menu incluídos.
+        body: auth.currentUser?.needsTermsAcceptance == true ? const TermsGate() : Column(
           children: [
             Container(
               color: c.topbarBg,
@@ -82,6 +164,8 @@ class _MainShellState extends State<MainShell> {
                       ),
                     ),
                     const Spacer(),
+                    // `.app-toolbar` no celular: o sino fica fixo à esquerda do menu.
+                    if (auth.isAuthenticated) ...[const NotificationBell(), const SizedBox(width: AppSpace.x1)],
                     _MenuToggler(open: _menuOpen, onTap: () => setState(() => _menuOpen = !_menuOpen)),
                     const SizedBox(width: AppSpace.x2),
                   ],
@@ -92,6 +176,8 @@ class _MainShellState extends State<MainShell> {
               child: Stack(
                 children: [
                   Positioned.fill(child: widget.child),
+                  // Treino em andamento: presa embaixo, some sozinha em /treinar.
+                  Positioned(left: 0, right: 0, bottom: 0, child: ActiveWorkoutBar(location: widget.location)),
                   // Painel do menu por cima do conteúdo, preso à faixa.
                   AnimatedSwitcher(
                     duration: AppMotion.of(context, AppMotion.quick),
@@ -105,7 +191,7 @@ class _MainShellState extends State<MainShell> {
                             child: NavMenuPanel(
                               location: widget.location,
                               role: auth.currentUser?.role,
-                              counters: const NavCounters(),
+                              counters: _counters,
                               onNavigate: _go,
                               onLogout: _logout,
                             ),

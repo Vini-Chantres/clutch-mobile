@@ -118,6 +118,10 @@ em segundo plano; forja e anilhas sem as faíscas/brilho do CSS. `flutter_local_
 ### F4 — Dieta
 `/dieta` (e as variantes de aluno, paciente e admin), `/dietas-padrao`, `DietEditor`, `DietMesa` (3D),
 `FoodSearchSheet`, `MealLogForm`, `HouseholdMeasure`.
+**Feito** (PR da F4). A mesa 3D roda o mesmo `mesa3d.js` do APP num `WebView` (`webview_flutter`), com o
+three.js r128 vendorizado em `assets/mesa3d/` — nada de CDN, o app abre offline. Busca de alimento e troca abrem
+como folha de baixo (o padrão do celular no APP). `roundHalfEven` (o `Math.Round` do .NET) passou para
+`app/format.dart`, único para perfil, alunos e editor da dieta.
 
 ### F5 — Avaliação
 `/avaliacao` (e as variantes de aluno e paciente), `/avaliacao/presencial` (fluxo presencial com as 10 seções),
@@ -150,3 +154,7 @@ Actions hospedadas pelo GitHub não estão disponíveis na conta.
    Android.
 3. **Páginas novas no APP durante a migração:** a referência é congelada em `efb806a`. O que entrar na `dev` do APP
    depois disso vai para uma lista e entra no fim de cada fase.
+   Lista (conferida em 05/12/2026, APP `6bc069f`):
+   - `7f6d02e` enquadrar a foto antes de enviar (`PhotoCropper`, `photo-crop.js`): entra na F5, ainda não portada.
+   - `9f5055e` treino de endurance feito no app e "Enviar para o relógio" (`EnduranceRun`): entra na F7.
+   Nenhuma toca as telas já portadas (F0–F4).

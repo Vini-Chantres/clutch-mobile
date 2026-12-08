@@ -25,6 +25,8 @@ import '../pages/train/screens.dart';
 import '../pages/notifications_page.dart';
 import '../pages/professionals/screens.dart';
 import '../pages/profile/screens.dart';
+import '../pages/requests/screens.dart';
+import '../pages/schedule/screens.dart';
 import '../pages/legal/legal_block.dart';
 import '../pages/system_pages.dart';
 import 'route_table.dart';
@@ -66,6 +68,8 @@ final Map<String, Widget Function(GoRouterState state)> kScreens = {
   ...assessmentScreens,
   ...presencialScreens,
   ...selfAssessmentScreens,
+  ...scheduleScreens,
+  ...requestsScreens,
 };
 
 /// Guarda de rota do `Routes.razor` + `RedirectToLogin`:

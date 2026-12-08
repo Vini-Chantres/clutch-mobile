@@ -14,6 +14,7 @@ import '../theme/tokens.dart';
 import '../widgets/brand_mark.dart';
 import 'nav_menu.dart';
 import 'notification_bell.dart';
+import 'pending_counts.dart';
 import 'terms_gate.dart';
 
 /// `MainLayout` no celular (≤ 640 px no APP): faixa de 56 com o lockup à esquerda e o
@@ -40,10 +41,21 @@ class _MainShellState extends State<MainShell> {
   void initState() {
     super.initState();
     _billing = context.read<BillingGate>().paymentRequired.listen(_onPaymentRequired);
+    _pending.addListener(_onPending);
     _loadCounters();
   }
 
-  NavCounters _counters = const NavCounters();
+  void _onPending() {
+    if (mounted) setState(() {});
+  }
+
+  bool _showMyPersonal = false;
+
+  /// Badges de solicitações e consultas: as telas acertam o número depois de cada ação.
+  final _pending = PendingCounts();
+
+  NavCounters get _counters => NavCounters(
+      pendingRequests: _pending.requests, pendingAppointments: _pending.appointments, showMyPersonal: _showMyPersonal);
 
   /// `NavMenu.OnInitializedAsync`: "Meu personal" do nutricionista e os contadores de
   /// solicitações e consultas. Falha aqui só deixa o contador em zero.
@@ -51,7 +63,6 @@ class _MainShellState extends State<MainShell> {
     final api = context.read<ApiClient>();
     final role = context.read<AuthState>().currentUser?.role;
     var showMyPersonal = false;
-    var requests = 0, appointments = 0;
 
     // O aluno vê Personal e Nutricionista sempre: só o nutricionista depende do vínculo.
     if (role == Roles.nutritionist) {
@@ -60,20 +71,20 @@ class _MainShellState extends State<MainShell> {
     // Admin não participa de solicitação; agenda é só de aluno e personal.
     if (role == Roles.student || role == Roles.personal || role == Roles.nutritionist) {
       final result = await api.call('GET', 'api/solicitacoes/pendentes', parse: (d) => d as int);
-      if (result.isSuccess) requests = result.value ?? 0;
+      if (result.isSuccess && mounted) _pending.requests = result.value ?? 0;
     }
     if (role == Roles.student || role == Roles.personal) {
       final result = await api.call('GET', 'api/agenda/pendentes', parse: (d) => (d as List).length);
-      if (result.isSuccess) appointments = result.value ?? 0;
+      if (result.isSuccess && mounted) _pending.appointments = result.value ?? 0;
     }
     if (!mounted) return;
-    setState(() => _counters =
-        NavCounters(pendingRequests: requests, pendingAppointments: appointments, showMyPersonal: showMyPersonal));
+    setState(() => _showMyPersonal = showMyPersonal);
   }
 
   @override
   void dispose() {
     _billing?.cancel();
+    _pending.dispose();
     super.dispose();
   }
 
@@ -130,7 +141,10 @@ class _MainShellState extends State<MainShell> {
     final auth = context.watch<AuthState>();
     final top = MediaQuery.paddingOf(context).top;
 
-    return PopScope(
+    // As telas da agenda e das solicitações acertam os badges por aqui.
+    return ChangeNotifierProvider.value(
+      value: _pending,
+      child: PopScope(
       // Voltar com o menu aberto fecha o menu primeiro (Jakob: o voltar desfaz o último gesto).
       canPop: !_menuOpen,
       onPopInvokedWithResult: (didPop, _) {
@@ -203,6 +217,7 @@ class _MainShellState extends State<MainShell> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

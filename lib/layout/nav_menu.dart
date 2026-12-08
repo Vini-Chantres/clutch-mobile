@@ -30,8 +30,8 @@ class NavGroup {
   final List<String>? activeRoutes;
 }
 
-/// Contadores vindos da API. Chegam na F6 (solicitações e agenda); até lá ficam em zero,
-/// que é o mesmo que o APP mostra antes de a contagem responder.
+/// Contadores vindos da API (`PendingCounts`, provido pelo `MainShell`). Antes de a contagem
+/// responder ficam em zero, como no APP.
 @immutable
 class NavCounters {
   const NavCounters({this.pendingRequests = 0, this.pendingAppointments = 0, this.showMyPersonal = false});

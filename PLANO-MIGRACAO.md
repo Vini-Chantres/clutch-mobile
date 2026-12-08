@@ -134,6 +134,9 @@ camelCase, autoavaliação em PascalCase, como o APP grava) passam do site para 
 
 ### F6 — Agenda e solicitações
 `/agenda`, `/solicitacoes`.
+**Feito** (PR da F6). Os badges de Consultas e Solicitações viram um `PendingCounts` só (dois números separados,
+como no APP). Diferenças: o `datetime-local` vira o seletor de data e depois o de hora do sistema; na agenda os
+filtros e cartões empilham no celular; o `Appointment` do início passa a ser o da agenda (sem classe duplicada).
 
 ### F7 — Endurance e Plano IA
 `/endurance`, `/endurance/{tab}`, `/endurance/atividades/{id}`, `/endurance/treino/...`,
@@ -162,4 +165,5 @@ Actions hospedadas pelo GitHub não estão disponíveis na conta.
    Lista (conferida em 05/12/2026, APP `6bc069f`):
    - `7f6d02e` enquadrar a foto antes de enviar (`PhotoCropper`, `photo-crop.js`): portado na F5.
    - `9f5055e` treino de endurance feito no app e "Enviar para o relógio" (`EnduranceRun`): entra na F7.
-   Nenhuma toca as telas já portadas (F0–F5).
+   - `20ef4c8` escolher um plano na Nova cobrança (`FinanceNewCharge`): entra na F8 (APP `0efd37c`, 07/12).
+   Nenhuma toca as telas já portadas (F0–F6).

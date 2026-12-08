@@ -33,6 +33,7 @@ class CareLink {
         studentId = j['studentId'] as String?,
         studentName = j['studentName'] as String? ?? '',
         nutritionistId = j['nutritionistId'] as String?,
+        trainerId = j['trainerId'] as String?,
         createdAt = parseInstantOrNull(j['createdAt']);
 
   final String id, status, trainerName, personalName, nutritionistName, patientName, studentName;
@@ -40,7 +41,7 @@ class CareLink {
   final DateTime? createdAt;
 
   /// Do outro lado de cada tipo de vínculo (aluno do personal, nutricionista do personal).
-  final String? patientId, studentId, nutritionistId;
+  final String? patientId, studentId, nutritionistId, trainerId;
 }
 
 /// `MyTrainer` / `MyProfessional`: o cartão do profissional vinculado.

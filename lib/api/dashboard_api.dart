@@ -5,6 +5,8 @@ import 'api_result.dart';
 import '../training/achievement_models.dart';
 
 export '../training/achievement_models.dart' show Achievement;
+import 'schedule_api.dart';
+export 'schedule_api.dart' show Appointment;
 
 // Modelos do início (`DashboardModels.cs`, `AchievementModels.cs`) e, no fim, só os campos
 // que os painéis do início leem de outras APIs (agenda, vínculos, dieta, progresso). As
@@ -204,27 +206,6 @@ class NutritionistDashboard {
 
 // ───────────── Leitores de outras APIs, só com o que o início usa ─────────────
 
-/// `Appointment` da agenda (F6): o necessário para "hoje" e a grade da semana.
-class Appointment {
-  const Appointment({required this.studentName, required this.status, required this.startsAt, this.notes});
-
-  factory Appointment.fromJson(Map<String, dynamic> j) => Appointment(
-        studentName: j['studentName'] as String,
-        status: j['status'] as String,
-        startsAt: parseInstant(j['startsAt']),
-        notes: j['notes'] as String?,
-      );
-
-  final String studentName, status;
-  final String? notes;
-
-  /// Já na hora local (`LocalStart`).
-  final DateTime startsAt;
-
-  DateTime get day => DateTime(startsAt.year, startsAt.month, startsAt.day);
-  bool get isOpen => status == 'proposed' || status == 'confirmed';
-}
-
 /// `MyTrainer` (vínculos): o card do personal no início do aluno.
 class MyTrainer {
   const MyTrainer({required this.name, this.whatsappForLink, this.avatarUrl, required this.linkedSince});
@@ -340,17 +321,6 @@ class BodyMetricLite {
   final DateTime measuredAt;
   final double? weight, bodyFatTape;
 }
-
-String _offsetIso(DateTime local) {
-  String two(int v) => v.toString().padLeft(2, '0');
-  final o = local.timeZoneOffset;
-  final sign = o.isNegative ? '-' : '+';
-  final m = o.inMinutes.abs();
-  final frac = (local.millisecond * 10000 + local.microsecond * 10).toString().padLeft(7, '0');
-  return '${local.year.toString().padLeft(4, '0')}-${two(local.month)}-${two(local.day)}'
-      'T${two(local.hour)}:${two(local.minute)}:${two(local.second)}.$frac$sign${two(m ~/ 60)}:${two(m % 60)}';
-}
-
 /// Chamadas do início, cada uma no caminho e com a mensagem da API de origem no APP.
 class DashboardApi {
   const DashboardApi(this._api);
@@ -365,7 +335,7 @@ class DashboardApi {
   /// `ScheduleApi.GetAsync`: datas no formato "O" (com o deslocamento).
   Future<ApiResult<List<Appointment>>> schedule(DateTime from, DateTime to) => _api.call(
       'GET',
-      'api/agenda?from=${Uri.encodeQueryComponent(_offsetIso(from))}&to=${Uri.encodeQueryComponent(_offsetIso(to))}',
+      'api/agenda?from=${Uri.encodeQueryComponent(offsetIso(from))}&to=${Uri.encodeQueryComponent(offsetIso(to))}',
       parse: (d) => _list((d as Map<String, dynamic>)['appointments'], Appointment.fromJson));
 
   Future<ApiResult<MyTrainer>> myTrainer() => _api.call('GET', 'api/trainer-student-links/meu-personal',

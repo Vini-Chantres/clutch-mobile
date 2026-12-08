@@ -347,6 +347,7 @@ void main() {
         '/alunos/66666666-6666-6666-6666-666666666666/avaliacao/presencial',
         '/pacientes/77777777-7777-7777-7777-777777777777/avaliacao',
         '/avaliacao/88888888-8888-8888-8888-888888888888/apresentacao',
+        '/agenda', '/agenda?aluno=66666666-6666-6666-6666-666666666666&tipo=avaliacao', '/solicitacoes',
       ]) {
         GoRouter.of(tester.element(find.byType(Scaffold).first)).go(path);
         // pump com tempo, não pumpAndSettle: o carrossel de cupons e o Skeleton animam sem fim.

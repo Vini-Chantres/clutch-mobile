@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:clutch/ai_plan/ai_plan_models.dart';
 import 'package:clutch/api/api_client.dart';
 import 'package:clutch/auth/auth_api.dart';
 import 'package:clutch/auth/auth_state.dart';
@@ -311,7 +312,7 @@ void main() {
 
     test('AiPlanHistory.generated: só concluídos da parte, do mais novo ao mais antigo', () {
       AiPlanRequestSummary item(String status, String at, {String? plan, String? diet}) => AiPlanRequestSummary.fromJson(
-          {'status': status, 'submittedAt': at, 'workoutPlanId': plan, 'dietId': diet});
+          {'id': at, 'status': status, 'createdAt': at, 'submittedAt': at, 'workoutPlanId': plan, 'dietId': diet});
       final list = [
         item('completed', '2026-11-01T10:00:00Z', plan: 'a'),
         item('failed', '2026-11-05T10:00:00Z', plan: 'b'),

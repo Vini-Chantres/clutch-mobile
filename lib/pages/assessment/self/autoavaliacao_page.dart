@@ -711,7 +711,7 @@ class _AutoavaliacaoPageState extends State<AutoavaliacaoPage> {
           Text('Tem alguma destas condições?', style: saH2(context)),
           Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
             for (final x in kPatologias)
-              _Chip(
+              SaChip(
                 label: x.label,
                 selected: _d.conditions.contains(x.value),
                 onTap: () => _edit(() {
@@ -1635,40 +1635,6 @@ class _SelectBlock extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Align(alignment: Alignment.centerLeft, child: child),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// `.sa-chip`: pílula com contorno; a marcada é terracota.
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? c.accent : c.surface2,
-        shape: StadiumBorder(side: BorderSide(color: selected ? c.accent : c.border)),
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const StadiumBorder(),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 40),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Center(
-              widthFactor: 1,
-              child: Text(label,
-                  style: TextStyle(color: selected ? c.onAccent : c.text, fontSize: 12, fontWeight: FontWeight.w600)),
-            ),
           ),
         ),
       ),

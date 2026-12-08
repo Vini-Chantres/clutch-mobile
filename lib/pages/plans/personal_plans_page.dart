@@ -6,9 +6,11 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../api/api_result.dart';
 import '../../api/dashboard_api.dart';
+import '../../api/finance_api.dart';
 import '../../api/links_api.dart';
 import '../../api/training_api.dart';
 import '../../app/format.dart';
+import '../../finance/finance_models.dart' show LateStudent;
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../../training/plan_editing.dart';
@@ -108,10 +110,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
     final assistedF = _links.listAssistedRegistrations();
     final prefsF = training.getProfessionalPreferences();
     // Pagamento atrasado (≥ 3 dias) entra nos alertas. Falha do financeiro só tira o alerta.
-    final lateF = _api.call('GET', 'api/financeiro/alunos-atrasados?dias=3',
-        parse: (d) => {
-              for (final l in d as List) (l as Map<String, dynamic>)['studentId'] as String: l['daysLate'] as int,
-            });
+    final lateF = FinanceApi(_api).lateStudents(3);
     final roster = await rosterF;
     final links = await linksF;
     final nutri = await nutriF;
@@ -126,7 +125,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
         _students = roster.value!;
         final now = DateTime.now();
         final today = DateTime(now.year, now.month, now.day);
-        final lateDays = late.value ?? const <String, int>{};
+        final lateDays = {for (final l in late.value ?? const <LateStudent>[]) l.studentId: l.daysLate};
         _statuses = [
           for (final s in _students!) evaluateRoster(s, _prefs, today, latePaymentDays: lateDays[s.studentId] ?? 0),
         ];

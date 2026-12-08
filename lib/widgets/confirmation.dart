@@ -32,6 +32,7 @@ Future<bool> askConfirmation(
               type: MaterialType.transparency,
               child: Semantics(
                 scopesRoute: true,
+                explicitChildNodes: true,
                 namesRoute: true,
                 label: title,
                 child: Container(

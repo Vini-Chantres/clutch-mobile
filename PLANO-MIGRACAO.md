@@ -150,6 +150,12 @@ sistema. `SaChip` e o `AiPlanRequestSummary` ficaram únicos (autoavaliação/pl
 
 ### F8 — Assinatura e financeiro
 `/planos`, `/assinatura`, `/assinatura/retorno`, `/financeiro`, `/financeiro/meu`.
+**Feito** (PR da F8), com o APP `20ef4c8` (escolher um plano na Nova cobrança; referência APP `0efd37c`). `BillingApi`
+e `FinanceApi` completas, com os métodos de admin que a F9 usa. Diferenças: o checkout da AbacatePay abre no navegador
+externo e o app vai sozinho para `/assinatura/retorno` (o retorno do gateway aponta para o site — deep link na F10);
+PIX copia pela área de transferência; CSV pela folha de compartilhar; tabelas viram cartões no celular. Entrou a regra do
+APP que manda o profissional sem plano para `/planos` ao entrar (faltava no shell). **Antes da loja (F10):** Apple, e
+em vários casos o Google, exigem a compra da própria loja para assinatura digital vendida no app — decidir.
 
 ### F9 — Admin
 `/admin/users`, `/admin/users/{id}`, `/admin/exercises`, `/admin/alimentos`, `/admin/gyms`, `/admin/lojas`,
@@ -171,5 +177,5 @@ Actions hospedadas pelo GitHub não estão disponíveis na conta.
    Lista (conferida em 05/12/2026, APP `6bc069f`):
    - `7f6d02e` enquadrar a foto antes de enviar (`PhotoCropper`, `photo-crop.js`): portado na F5.
    - `9f5055e` treino de endurance feito no app e "Enviar para o relógio" (`EnduranceRun`): portado na F7.
-   - `20ef4c8` escolher um plano na Nova cobrança (`FinanceNewCharge`): entra na F8 (APP `0efd37c`, 07/12).
-   Nenhuma toca as telas já portadas (F0–F7).
+   - `20ef4c8` escolher um plano na Nova cobrança (`FinanceNewCharge`): portado na F8 (APP `0efd37c`, 07/12).
+   Nenhuma toca as telas já portadas (F0–F8).

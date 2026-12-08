@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'dart:async';
 
 import '../api/api_client.dart';
+import '../api/billing_api.dart';
 import '../api/links_api.dart';
 import '../auth/auth_state.dart';
 import '../pages/train/active_workout_bar.dart';
@@ -43,6 +44,15 @@ class _MainShellState extends State<MainShell> {
     _billing = context.read<BillingGate>().paymentRequired.listen(_onPaymentRequired);
     _pending.addListener(_onPending);
     _loadCounters();
+    _ensureProfessionalHasPlan();
+  }
+
+  /// `EnsureProfessionalHasPlanAsync`: profissional sem plano vai para os planos logo ao entrar.
+  Future<void> _ensureProfessionalHasPlan() async {
+    final role = context.read<AuthState>().currentUser?.role;
+    if (role != Roles.personal && role != Roles.nutritionist) return;
+    final status = await BillingApi(context.read<ApiClient>()).getSubscription();
+    if (mounted && status.isSuccess && !status.value!.hasAccess) _goToPlansUnlessOpen();
   }
 
   void _onPending() {

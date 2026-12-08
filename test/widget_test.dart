@@ -352,6 +352,7 @@ void main() {
         '/endurance/atividades/99999999-9999-9999-9999-999999999999', '/endurance/treino/novo',
         '/endurance/treino/99999999-9999-9999-9999-999999999999', '/endurance/biblioteca/novo',
         '/endurance/executar/99999999-9999-9999-9999-999999999999', '/plano-ia',
+        '/planos', '/assinatura', '/assinatura/retorno', '/financeiro', '/financeiro/meu',
       ]) {
         GoRouter.of(tester.element(find.byType(Scaffold).first)).go(path);
         // pump com tempo, não pumpAndSettle: o carrossel de cupons e o Skeleton animam sem fim.

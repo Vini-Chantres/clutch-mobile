@@ -114,8 +114,9 @@ class ApiClient {
     } catch (_) {}
   }
 
-  http.Request _request(String method, String path, Object? body) {
+  http.Request _request(String method, String path, Object? body, [Map<String, String>? headers]) {
     final r = http.Request(method, baseUrl.resolve(path));
+    if (headers != null) r.headers.addAll(headers);
     if (body != null) {
       r.headers['Content-Type'] = 'application/json';
       r.body = jsonEncode(body);
@@ -124,7 +125,8 @@ class ApiClient {
   }
 
   /// `ApiCall.SendAsync`: JSON no envelope `{ data }`. 204 e corpo vazio são sucesso com
-  /// valor nulo; [allowNull] aceita `data: null` como sucesso.
+  /// valor nulo; [allowNull] aceita `data: null` como sucesso. [headers] entra além do Bearer
+  /// (ex.: o `X-Clutch-Retroativa` da avaliação).
   Future<ApiResult<T>> call<T>(
     String method,
     String path, {
@@ -132,9 +134,10 @@ class ApiClient {
     required T Function(dynamic data) parse,
     String fallbackError = defaultError,
     bool allowNull = false,
+    Map<String, String>? headers,
   }) =>
       _guard(() async {
-        final response = await send(() => _request(method, path, body));
+        final response = await send(() => _request(method, path, body, headers));
         if (!_ok(response)) return ApiResult<T>.fail(readError(response) ?? fallbackError);
         if (response.statusCode == 204 || response.bodyBytes.isEmpty) return ApiResult<T>.ok(null);
         try {

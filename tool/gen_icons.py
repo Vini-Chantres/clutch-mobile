@@ -6,7 +6,7 @@ src = open(sys.argv[1], encoding='utf-8').read()
 body = src[src.index('new()'):]
 entries = re.findall(r'\["([^"]+)"\]\s*=\s*((?:"[^"]*"\s*(?:\+\s*)?)+)', body)
 out = ["// GERADO de SistemaPersonal.Shared/Components/Icon.razor (APP origin/dev). Não editar à mão:",
-       "// rode o script de geração de novo se o APP ganhar ícone.",
+       "// rode tool/gen_icons.py de novo se o APP ganhar ícone.",
        "const Map<String, String> kInlineIcons = {"]
 for name, parts in entries:
     path = ''.join(re.findall(r'"([^"]*)"', parts))

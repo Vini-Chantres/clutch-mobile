@@ -19,7 +19,7 @@ import '../../widgets/training/training_kind_tabs.dart';
 import '../home/home_widgets.dart' show HomeBlock;
 import '../system_pages.dart';
 import '../plan_builder/plan_manager.dart';
-import 'plans_embeds.dart';
+import '../endurance/endurance_hub.dart';
 import 'students_logic.dart';
 
 const plansPagePadding = EdgeInsets.fromLTRB(AppSpace.x3, AppSpace.x2, AppSpace.x3, AppSpace.x4);
@@ -108,7 +108,14 @@ class _PlansPageState extends State<PlansPage> {
           const SizedBox(height: AppSpace.x2),
         ],
         if (_isEndurance)
-          const FuturePhaseEmbed(7)
+          EnduranceHub(
+            tab: widget.enduranceTab,
+            baseHref: '/treinos/endurance',
+            heading: false,
+            // Volta do Garmin (`?concluir=` / `?erro=`), como o `Plans.razor`.
+            ticket: GoRouterState.of(context).uri.queryParameters['concluir'],
+            callbackError: GoRouterState.of(context).uri.queryParameters['erro'],
+          )
         else ...[
           if (role == Roles.student) ...[StudentRoutineList(catalog: _catalog), const SizedBox(height: AppSpace.x2)],
           PlanManager(studentId: null, catalog: _catalog, toolbarExtra: toolbar),

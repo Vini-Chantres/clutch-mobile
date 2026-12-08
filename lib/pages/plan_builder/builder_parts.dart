@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../ai_plan/ai_plan_models.dart';
+import '../../api/ai_plans_api.dart';
 import '../../api/api_client.dart';
 import '../../app/format.dart';
 import '../../theme/app_theme.dart';
@@ -700,24 +702,6 @@ class RoutinePreview extends StatelessWidget {
   }
 }
 
-/// `AiPlanRequestSummary` (só o que o histórico usa).
-class AiPlanRequestSummary {
-  AiPlanRequestSummary.fromJson(Json j)
-    : status = j['status'] as String,
-      submittedAt = parseInstantOrNull(j['submittedAt']),
-      workoutPlanId = j['workoutPlanId'] as String?,
-      dietId = j['dietId'] as String?,
-      justificativa = (j['notes'] as Json?)?['justificativa'] as String?,
-      alertas = jsonStrings((j['notes'] as Json?)?['alertas']) ?? const [],
-      hasNotes = j['notes'] != null;
-
-  final String status;
-  final DateTime? submittedAt;
-  final String? workoutPlanId, dietId, justificativa;
-  final List<String> alertas;
-  final bool hasNotes;
-}
-
 /// `AiPlanHistory.razor`: o último plano que o aluno gerou com IA, com alertas e o porquê,
 /// para o profissional revisar. Sem pedido, não aparece.
 class AiPlanHistory extends StatefulWidget {
@@ -761,11 +745,7 @@ class _AiPlanHistoryState extends State<AiPlanHistory> {
 
   Future<void> _load() async {
     final student = widget.studentId;
-    final result = await context.read<ApiClient>().call(
-      'GET',
-      'api/ai-plans/students/$student',
-      parse: (d) => jsonList(d, AiPlanRequestSummary.fromJson),
-    );
+    final result = await AiPlansApi(context.read<ApiClient>()).listForStudent(student);
     if (!mounted || student != widget.studentId || !result.isSuccess) return;
     final generated = AiPlanHistory.generated(result.value!, widget.part);
     setState(() {
@@ -853,7 +833,7 @@ class _AiPlanHistoryState extends State<AiPlanHistory> {
             ),
           ),
           if (_open) ...[
-            for (final alert in r.alertas)
+            for (final alert in r.notes?.alertas ?? const <String>[])
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: AppSpace.x1),
                 decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(AppRadius.md)),
@@ -877,7 +857,7 @@ class _AiPlanHistoryState extends State<AiPlanHistory> {
                   ],
                 ),
               ),
-            if ((r.justificativa ?? '').trim().isNotEmpty) Text(r.justificativa!, style: TextStyle(color: c.text)),
+            if ((r.notes?.justificativa ?? '').trim().isNotEmpty) Text(r.notes!.justificativa, style: TextStyle(color: c.text)),
             Text(
               'Sugestão automática: revise e ajuste antes de o aluno seguir.',
               style: TextStyle(color: c.textMuted, fontSize: 12),

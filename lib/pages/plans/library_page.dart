@@ -21,7 +21,7 @@ import '../../widgets/training/training_modal.dart';
 import '../system_pages.dart';
 import 'clutch_widgets.dart';
 import '../plan_builder/plan_manager.dart';
-import 'plans_embeds.dart';
+import '../endurance/endurance_library_tab.dart';
 import 'plans_page.dart' show plansPagePadding;
 
 typedef PlanTarget = ({String id, String name});
@@ -679,7 +679,7 @@ class _LibraryPageState extends State<LibraryPage> {
           const SizedBox(height: AppSpace.x2),
         ],
         if (_isEndurance)
-          const FuturePhaseEmbed(7)
+          const EnduranceLibraryTab()
         else ...[
           Text('Treinos Clutch prontos e os seus, organizados por divisão.', style: TextStyle(color: c.textMuted)),
           if (preselected > 0)

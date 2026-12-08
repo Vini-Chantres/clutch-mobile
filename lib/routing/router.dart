@@ -6,6 +6,7 @@ import '../auth/local_navigation.dart';
 import '../layout/auth_layout.dart';
 import '../layout/legal_layout.dart';
 import '../layout/main_shell.dart';
+import '../pages/ai_plan/screens.dart';
 import '../pages/assessment/presencial/screens.dart';
 import '../pages/assessment/screens.dart';
 import '../pages/assessment/self/screens.dart';
@@ -17,6 +18,8 @@ import '../pages/home/screens.dart';
 import '../pages/links/screens.dart';
 import '../pages/diet/screens.dart';
 import '../pages/diet/template_screens.dart';
+import '../pages/endurance/editor/screens.dart';
+import '../pages/endurance/screens.dart';
 import '../pages/news/news_pages.dart';
 import '../pages/plan_builder/screens.dart';
 import '../pages/plans/screens.dart';
@@ -70,6 +73,9 @@ final Map<String, Widget Function(GoRouterState state)> kScreens = {
   ...selfAssessmentScreens,
   ...scheduleScreens,
   ...requestsScreens,
+  ...enduranceScreens,
+  ...enduranceEditorScreens,
+  ...aiPlanScreens,
 };
 
 /// Guarda de rota do `Routes.razor` + `RedirectToLogin`:

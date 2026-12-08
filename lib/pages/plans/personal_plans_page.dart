@@ -28,7 +28,7 @@ import '../progress/statistics_page.dart' show StatisticsPage;
 import '../system_pages.dart';
 import '../assessment/avaliacao_fisica_page.dart';
 import '../diet/diet_page.dart';
-import 'plans_embeds.dart';
+import '../endurance/endurance_hub.dart';
 import 'students_logic.dart';
 import 'student_history.dart';
 
@@ -467,7 +467,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
             TrainingKindTabs(endurance: endurance, enduranceChanged: enduranceChanged),
             const SizedBox(height: AppSpace.x2),
             if (endurance)
-              const FuturePhaseEmbed(7)
+              EnduranceHub(ownerId: student.studentId, heading: false)
             else ...[
               if (student.planId == null) ...[
                 Text.rich(

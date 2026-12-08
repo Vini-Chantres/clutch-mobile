@@ -384,3 +384,37 @@ class SaZoneBar extends StatelessWidget {
     );
   }
 }
+
+/// Chip de escolha da autoavaliação e do plano com IA: pílula, terracota quando marcado.
+class SaChip extends StatelessWidget {
+  const SaChip({super.key, required this.label, required this.selected, required this.onTap});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? c.accent : c.surface2,
+        shape: StadiumBorder(side: BorderSide(color: selected ? c.accent : c.border)),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Center(
+              widthFactor: 1,
+              child: Text(label,
+                  style: TextStyle(color: selected ? c.onAccent : c.text, fontSize: 12, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

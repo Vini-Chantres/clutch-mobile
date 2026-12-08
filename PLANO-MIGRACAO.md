@@ -141,6 +141,12 @@ filtros e cartões empilham no celular; o `Appointment` do início passa a ser o
 ### F7 — Endurance e Plano IA
 `/endurance`, `/endurance/{tab}`, `/endurance/atividades/{id}`, `/endurance/treino/...`,
 `/endurance/biblioteca/...`, `/plano-ia`.
+**Feito** (PR da F7), com o treino feito no app do APP `9f5055e` (`/endurance/executar/{id}`, nova rota na
+tabela: 68 páginas). Pacotes novos: `geolocator` e `wakelock_plus` (corrida com GPS e tela acesa) e `file_picker`
+(enviar o .fit). Diferenças: o GPS só funciona com o app na tela, como a `dev` do APP — o GPS com tela apagada
+(APP #218, `feature/endurance-pendencias`) entra quando for mergeado; a volta do Garmin (OAuth) cai no site, porque o
+app ainda não tem deep link próprio; gráficos da atividade com toque/arraste no lugar do hover; datas pelo seletor do
+sistema. `SaChip` e o `AiPlanRequestSummary` ficaram únicos (autoavaliação/plano IA e histórico do plano).
 
 ### F8 — Assinatura e financeiro
 `/planos`, `/assinatura`, `/assinatura/retorno`, `/financeiro`, `/financeiro/meu`.
@@ -164,6 +170,6 @@ Actions hospedadas pelo GitHub não estão disponíveis na conta.
    depois disso vai para uma lista e entra no fim de cada fase.
    Lista (conferida em 05/12/2026, APP `6bc069f`):
    - `7f6d02e` enquadrar a foto antes de enviar (`PhotoCropper`, `photo-crop.js`): portado na F5.
-   - `9f5055e` treino de endurance feito no app e "Enviar para o relógio" (`EnduranceRun`): entra na F7.
+   - `9f5055e` treino de endurance feito no app e "Enviar para o relógio" (`EnduranceRun`): portado na F7.
    - `20ef4c8` escolher um plano na Nova cobrança (`FinanceNewCharge`): entra na F8 (APP `0efd37c`, 07/12).
-   Nenhuma toca as telas já portadas (F0–F6).
+   Nenhuma toca as telas já portadas (F0–F7).

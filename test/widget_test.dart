@@ -65,8 +65,8 @@ Future<void> _pumpApp(WidgetTester tester, MemorySessionStore store, MockClient 
 
 void main() {
   group('tabela de rotas', () {
-    test('tem as 67 páginas do Shared, sem caminho repetido', () {
-      expect(kPages, hasLength(67));
+    test('tem as 68 páginas do Shared, sem caminho repetido', () {
+      expect(kPages, hasLength(68));
       final paths = [for (final p in kPages) ...p.paths];
       expect(paths.toSet(), hasLength(paths.length));
       expect(paths.every((p) => p.startsWith('/')), isTrue);
@@ -348,6 +348,10 @@ void main() {
         '/pacientes/77777777-7777-7777-7777-777777777777/avaliacao',
         '/avaliacao/88888888-8888-8888-8888-888888888888/apresentacao',
         '/agenda', '/agenda?aluno=66666666-6666-6666-6666-666666666666&tipo=avaliacao', '/solicitacoes',
+        '/endurance', '/endurance/atividades', '/endurance/zonas', '/endurance/relogios', '/treinos/endurance',
+        '/endurance/atividades/99999999-9999-9999-9999-999999999999', '/endurance/treino/novo',
+        '/endurance/treino/99999999-9999-9999-9999-999999999999', '/endurance/biblioteca/novo',
+        '/endurance/executar/99999999-9999-9999-9999-999999999999', '/plano-ia',
       ]) {
         GoRouter.of(tester.element(find.byType(Scaffold).first)).go(path);
         // pump com tempo, não pumpAndSettle: o carrossel de cupons e o Skeleton animam sem fim.

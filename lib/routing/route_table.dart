@@ -36,7 +36,8 @@ const _s = 'student', _p = 'personal', _n = 'nutritionist', _m = 'manager', _a =
 /// papel nenhum, então ninguém abre. Replicado igual.
 const _gymsDisabled = '__gyms_disabled__';
 
-/// Todas as 67 páginas do `SistemaPersonal.Shared/Pages` (APP `origin/dev` @ efb806a).
+/// Todas as 68 páginas do `SistemaPersonal.Shared/Pages` (APP `origin/dev` @ efb806a, mais o
+/// `EnduranceRun` que entrou no `9f5055e`).
 /// A ordem importa onde um caminho fixo divide prefixo com um parâmetro
 /// (`/endurance/biblioteca/novo` antes de `/endurance/biblioteca/:templateId`).
 const List<AppPage> kPages = [
@@ -102,6 +103,7 @@ const List<AppPage> kPages = [
   AppPage('Endurance', ['/endurance', '/endurance/:tab'], roles: [_s, _p], phase: 7),
   AppPage('Atividade', ['/endurance/atividades/:id'], roles: [_s, _p], phase: 7),
   AppPage('Treino de endurance', ['/endurance/treino/novo', '/endurance/treino/:id', '/endurance/biblioteca/novo', '/endurance/biblioteca/:templateId'], roles: [_s, _p], phase: 7),
+  AppPage('Executar treino', ['/endurance/executar/:id'], roles: [_s, _p], phase: 7),
   AppPage('Plano com IA', ['/plano-ia'], roles: [_s], phase: 7),
 
   // F8 — assinatura e financeiro

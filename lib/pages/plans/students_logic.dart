@@ -1,19 +1,22 @@
 import '../../api/dashboard_api.dart';
 import '../../app/format.dart';
 import '../../training/plan_editing.dart';
+import '../../widgets/atendimento_picker.dart';
 
 /// `StudentAlerts.cs` completo (Meus alunos): alertas com o tipo, atalho do momento e os
 /// números que a linha mostra. O `pages/home/student_alerts.dart` (F2) tem só a parte que o
 /// início usa; esta é a regra inteira.
 enum RosterAlertKind { noPlan, inactive, lowAdherence, stalePlan, assessment, selfAssessment, latePayment, missingBirthDate }
 
-/// [bad] = vermelho; senão laranja.
+/// [bad] = vermelho; senão laranja. [code] é o ícone curto da tabela de Meus alunos (PROMPT 13):
+/// "14d", "0×", "7s", "AV", "∅", "↔", "⚠"; o texto vai na dica.
 class RosterAlert {
-  const RosterAlert(this.kind, this.text, this.bad, this.weight);
+  const RosterAlert(this.kind, this.text, this.bad, this.weight, [this.code = '!']);
   final RosterAlertKind kind;
   final String text;
   final bool bad;
   final int weight;
+  final String code;
 }
 
 enum ShortcutKind { buildPlan, whatsapp, updatePlan, scheduleAssessment }
@@ -68,12 +71,12 @@ RosterStatus evaluateRoster(StudentRosterItem s, ProfessionalPreferences limits,
   final current = s.weeks.isNotEmpty ? s.weeks.last : null;
   final alerts = <RosterAlert>[];
 
-  if (!hasPlan) alerts.add(const RosterAlert(RosterAlertKind.noPlan, 'Sem plano', true, 5));
+  if (!hasPlan) alerts.add(const RosterAlert(RosterAlertKind.noPlan, 'Sem plano', true, 5, '∅'));
 
   if (hasPlan && last == null && planAge != null && planAge >= limits.alertNeverTrainedDays) {
-    alerts.add(const RosterAlert(RosterAlertKind.inactive, 'Nunca treinou', true, 4));
+    alerts.add(const RosterAlert(RosterAlertKind.inactive, 'Nunca treinou', true, 4, '0×'));
   } else if (last != null && last >= limits.alertInactiveDays) {
-    alerts.add(RosterAlert(RosterAlertKind.inactive, 'Parado há $last dias', true, 4));
+    alerts.add(RosterAlert(RosterAlertKind.inactive, 'Parado há $last dias', true, 4, '${last}d'));
   }
 
   // Adesão olha a última semana FECHADA; quem está parado já tem o alerta mais forte.
@@ -84,28 +87,30 @@ RosterStatus evaluateRoster(StudentRosterItem s, ProfessionalPreferences limits,
       last != null &&
       last < limits.alertInactiveDays &&
       closed.done * 100 < closed.target * limits.alertLowAdherencePercent) {
-    alerts.add(const RosterAlert(RosterAlertKind.lowAdherence, 'Adesão baixa', false, 2));
+    alerts.add(const RosterAlert(RosterAlertKind.lowAdherence, 'Adesão baixa', false, 2, '↓'));
   }
 
   if (hasPlan && planAge != null && planAge >= limits.alertPlanStaleDays) {
-    alerts.add(RosterAlert(RosterAlertKind.stalePlan, 'Plano há ${roundHalfEven(planAge / 7)} semanas', false, 2));
+    final weeks = roundHalfEven(planAge / 7);
+    alerts.add(RosterAlert(RosterAlertKind.stalePlan, 'Plano há $weeks semanas', false, 2, '${weeks}s'));
   }
 
   if (assessment == null) {
-    alerts.add(const RosterAlert(RosterAlertKind.assessment, 'Sem avaliação', false, 1));
+    alerts.add(const RosterAlert(RosterAlertKind.assessment, 'Sem avaliação', false, 1, 'AV'));
   } else if (assessment > limits.alertAssessmentDays) {
-    alerts.add(const RosterAlert(RosterAlertKind.assessment, 'Avaliação vencida', false, 2));
+    alerts.add(const RosterAlert(RosterAlertKind.assessment, 'Avaliação vencida', false, 2, 'AV'));
   }
 
   for (final self in s.selfAssessmentAlerts) {
     alerts.add(RosterAlert(
-        RosterAlertKind.selfAssessment, self.text, self.bad, switch (self.kind) { 'medico' => 5, 'dor' => 3, _ => 1 }));
+        RosterAlertKind.selfAssessment, self.text, self.bad, switch (self.kind) { 'medico' => 5, 'dor' => 3, _ => 1 },
+        self.kind == 'lados' ? '↔' : '⚠'));
   }
 
-  if (s.missingBirthDate) alerts.add(const RosterAlert(RosterAlertKind.missingBirthDate, 'Sem data de nascimento', false, 1));
+  if (s.missingBirthDate) alerts.add(const RosterAlert(RosterAlertKind.missingBirthDate, 'Sem data de nascimento', false, 1, 'DN'));
 
   if (latePaymentDays >= 3) {
-    alerts.add(RosterAlert(RosterAlertKind.latePayment, 'Pagamento atrasado $latePaymentDays dias', true, 4));
+    alerts.add(RosterAlert(RosterAlertKind.latePayment, 'Pagamento atrasado $latePaymentDays dias', true, 4, r'R$'));
   }
 
   return RosterStatus(
@@ -151,16 +156,25 @@ String? rosterWhatsappUrl(StudentRosterItem s, String text) {
   return 'https://wa.me/$digits?text=${Uri.encodeComponent(text)}';
 }
 
-/// Filtros da lista, na ordem do APP. "parado" usa o limite do personal no rótulo.
+/// Chips de atenção, na ordem do APP (PROMPT 13: rótulos curtos e liga/desliga; desligado =
+/// "todos"). "parado" usa o limite do personal no rótulo.
 List<(String, String)> rosterFilters(ProfessionalPreferences prefs) => [
-      ('todos', 'Todos'),
-      ('att', 'Precisam de atenção'),
+      ('att', 'Atenção'),
       ('semplano', 'Sem plano'),
-      ('parado', 'Sem treinar há ${prefs.alertInactiveDays}+ dias'),
-      ('aval', 'Avaliação vencida ou ausente'),
-      ('auto', 'Alerta na autoavaliação'),
+      ('parado', 'Parado ${prefs.alertInactiveDays}+'),
+      ('aval', 'Avaliação'),
+      ('auto', 'Autoavaliação'),
       ('conv', 'Convites'),
     ];
+
+/// Filtro de atendimento de Meus alunos: combina com os chips de atenção.
+const rosterModes = [('todos', 'Todos'), ...atendimentoModes, ('sem', 'Sem atendimento')];
+
+bool rosterMatchesMode(RosterStatus s, String mode) => switch (mode) {
+      'todos' => true,
+      'sem' => atendimentoLabel(s.student.atendimento) == null,
+      _ => s.student.atendimento?.toLowerCase() == mode.toLowerCase(),
+    };
 
 bool rosterMatches(RosterStatus s, String filter) => switch (filter) {
       'att' => s.needsAttention,

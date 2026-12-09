@@ -7,6 +7,7 @@ import 'package:clutch/auth/auth_state.dart';
 import 'package:clutch/auth/session_store.dart';
 import 'package:clutch/pages/plans/clutch_widgets.dart';
 import 'package:clutch/pages/plans/personal_plans_page.dart';
+import 'package:clutch/pages/plans/student_activities_page.dart';
 import 'package:clutch/pages/plans/student_history.dart';
 import 'package:clutch/pages/plans/students_logic.dart';
 import 'package:clutch/theme/app_theme.dart';
@@ -86,6 +87,7 @@ void main() {
     test('sem plano pesa 5 e o atalho é montar treino', () {
       final s = evaluateRoster(_student(planId: null), prefs, today);
       expect(s.alerts.map((a) => a.text), ['Sem plano', 'Sem avaliação']);
+      expect(s.alerts.map((a) => a.code), ['∅', 'AV']);
       expect(s.score, 6);
       expect(s.needsAttention, isTrue);
       expect(s.shortcut?.text, 'Montar treino');
@@ -100,6 +102,8 @@ void main() {
       );
       final semZap = evaluateRoster(parado, prefs, today);
       expect(semZap.alerts.map((a) => a.text), ['Parado há 9 dias', 'Plano há 7 semanas']);
+      // PROMPT 13: o código curto da tabela.
+      expect(semZap.alerts.map((a) => a.code), ['9d', '7s']);
       expect(semZap.shortcut?.text, 'Atualizar treino');
 
       final comZap = evaluateRoster(
@@ -281,9 +285,19 @@ void main() {
           }),
     );
     expect(find.text('Ana Lima'), findsOneWidget);
+    // PROMPT 13: alertas em código curto (o texto fica na dica) e o atalho no ⋯.
+    expect(find.text('∅'), findsOneWidget);
+    expect(find.byTooltip('Sem plano'), findsOneWidget);
+    expect(find.byTooltip('Em dia'), findsOneWidget);
+    expect(find.text('ontem'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('Mais ações para Ana Lima'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Mais ações para Ana Lima'));
+    await tester.pumpAndSettle();
     expect(find.text('Montar treino'), findsOneWidget);
-    expect(find.text('Em dia'), findsOneWidget);
-    expect(find.textContaining('há 1 dia', findRichText: true), findsOneWidget);
+    expect(find.text('Agendar avaliação'), findsOneWidget);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
     // ensureVisible alinha ao topo: o título não fica sob a barra fixa do rodapé.
     final list = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(find.text('Convites'), 300, scrollable: list);
@@ -294,6 +308,148 @@ void main() {
     await tester.scrollUntilVisible(find.text('Aguardando sua resposta'), 300, scrollable: list);
     expect(find.textContaining('Carla', findRichText: true), findsOneWidget);
     expect(find.text('Aguardando sua resposta'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  group('atendimento em Meus alunos (PROMPT 13)', () {
+    Map<String, Object?> aluno(String id, String name, {String? atendimento, String? planId = 'p', int? parado}) => {
+          'studentId': id,
+          'name': name,
+          'email': '$id@a',
+          'weeks': const [],
+          'planId': planId,
+          'planUpdatedAt': _iso(DateTime.now()),
+          'lastWorkoutAt': _iso(DateTime.now().subtract(Duration(days: parado ?? 1))),
+          'lastAssessmentAt': _iso(DateTime.now()),
+          'linkId': 'l$id',
+          'atendimento': atendimento,
+        };
+
+    Future<List<http.Request>> open(WidgetTester tester) async {
+      final calls = <http.Request>[];
+      await _pump(
+        tester,
+        const PersonalPlansPage(),
+        MockClient((req) async {
+          calls.add(req);
+          return switch (req.url.path) {
+            '/api/trainer/students' => _ok([
+                aluno('a', 'Ana Em Dia', atendimento: 'Online'),
+                aluno('b', 'Bruno Sem Plano', planId: null),
+                aluno('c', 'Carla Parada', atendimento: 'Presencial', parado: 10),
+              ]),
+            '/api/trainer/students/atendimento' =>
+              _ok({'updated': (jsonDecode(req.body)['studentIds'] as List).length}),
+            '/api/trainer-student-links' || '/api/personal-nutritionist-links' || '/api/invitations/students' =>
+              _ok(const []),
+            _ => _ok(null),
+          };
+        }),
+      );
+      return calls;
+    }
+
+    Finder mode(String label) => find.textContaining(label, findRichText: true);
+    Text count(WidgetTester tester, String label) => tester
+        .widgetList<Text>(find.descendant(
+            of: find.ancestor(of: find.text(label), matching: find.byType(Row)).first, matching: find.byType(Text)))
+        .last;
+
+    testWidgets('filtro de atendimento combina com os chips de atenção', (tester) async {
+      await open(tester);
+      expect(count(tester, 'Todos').data, '3');
+      expect(count(tester, 'Presencial').data, '1');
+      expect(count(tester, 'Sem atendimento').data, '1');
+
+      await tester.tap(find.text('Sem atendimento'));
+      await tester.pump();
+      expect(find.text('Bruno Sem Plano'), findsOneWidget);
+      expect(find.text('Ana Em Dia'), findsNothing);
+
+      await tester.tap(find.text('Presencial').first);
+      await tester.pump();
+      await tester.tap(find.textContaining('Atenção', findRichText: true).first);
+      await tester.pump();
+      expect(find.text('Carla Parada'), findsOneWidget);
+      expect(find.text('Bruno Sem Plano'), findsNothing);
+      expect(find.byTooltip('Parado há 10 dias'), findsOneWidget);
+      // Tocar no chip ativo volta a "todos" (dentro do atendimento escolhido).
+      await tester.tap(find.textContaining('Atenção', findRichText: true).first);
+      await tester.pump();
+      expect(find.text('Carla Parada'), findsOneWidget);
+      await tester.scrollUntilVisible(mode('lados diferentes'), 200, scrollable: find.byType(Scrollable).first);
+      expect(mode('lados diferentes'), findsOneWidget);
+    });
+
+    testWidgets('lote marca o atendimento dos selecionados e troca só o campo', (tester) async {
+      final calls = await open(tester);
+      for (final name in ['Ana Em Dia', 'Bruno Sem Plano']) {
+        await tester.ensureVisible(find.bySemanticsLabel('Selecionar $name'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Selecionar $name'));
+        await tester.pump();
+      }
+      await tester.tap(find.text('Marcar híbrido'));
+      await tester.pump(const Duration(milliseconds: 300));
+      final put = calls.singleWhere((c) => c.method == 'PUT');
+      expect(jsonDecode(put.body), {
+        'studentIds': ['a', 'b'],
+        'atendimento': 'Hibrido'
+      });
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      expect(find.text('Atendimento marcado em 2 alunos.'), findsOneWidget);
+      expect(count(tester, 'Híbrido').data, '2');
+      expect(calls.where((c) => c.url.path == '/api/trainer/students'), hasLength(1), reason: 'não recarrega a lista');
+    });
+  });
+
+  testWidgets('Atividades dos alunos: 20 com o detalhe, mostra mais e filtra por aluno (PROMPT 13)', (tester) async {
+    final asked = <String?>[];
+    Map<String, Object?> treino(String id, String name, int i) => {
+          'studentId': id,
+          'studentName': name,
+          'routineName': 'Treino $i',
+          'endedAt': _iso(DateTime.now().subtract(Duration(hours: i))),
+          'exercises': 5,
+          'sets': 15,
+          'volume': 1200,
+          'perceivedEffort': 7,
+          'records': i == 1 ? ['Supino 40 kg × 10'] : const [],
+        };
+    await _pump(
+      tester,
+      const StudentActivitiesPage(),
+      MockClient((req) async {
+        if (req.url.path == '/api/trainer/students') {
+          return _ok([
+            {'studentId': 'b', 'name': 'Bia', 'email': 'b@b', 'weeks': const []},
+            {'studentId': 'a', 'name': 'Ana', 'email': 'a@a', 'weeks': const []},
+          ]);
+        }
+        final student = req.url.queryParameters['studentId'];
+        asked.add(student);
+        return _ok(student == 'b' ? [treino('b', 'Bia', 2)] : [for (var i = 1; i <= 23; i++) treino('a', 'Ana', i)]);
+      }),
+    );
+    expect(find.text('Ana'), findsNWidgets(20));
+    expect(find.textContaining('PSE', findRichText: true), findsWidgets);
+    expect(find.text('Supino 40 kg × 10'), findsOneWidget);
+    await tester.ensureVisible(find.text('Mostrar mais 3'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mostrar mais 3'));
+    await tester.pump();
+    expect(find.textContaining('Treino 23 ·', findRichText: true), findsOneWidget);
+    expect(find.text('Mostrar mais 3'), findsNothing);
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 20000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Todos os alunos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bia').last);
+    await tester.pumpAndSettle();
+    expect(asked, [null, 'b']);
+    expect(find.textContaining('Treino 2 ·', findRichText: true), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

@@ -233,5 +233,29 @@ void main() {
       expect(jsonDecode(patch.body)['rpe'], 8);
       expect(find.text('Salvo.'), findsOneWidget);
     });
+
+    testWidgets('percurso curto: avisa que o mapa ficou oculto; sem GPS, nada', (tester) async {
+      // A API apaga os 200 m das pontas: num percurso curto chegam só nulos.
+      for (final (lat, shown) in [(<double?>[null, null, null], true), (null, false)]) {
+        await pump(
+          tester,
+          (r) => switch ((r.method, r.url.path)) {
+            ('GET', '/api/endurance/activities/a1') =>
+              ok({'summary': _activity('a1', '2026-12-07'), 'loadMethod': 'pace', 'isOwner': true, 'laps': const []}),
+            ('GET', '/api/endurance/activities/a1/streams') => raw({
+                't': [0, 150, 300], 'hr': [null, null, null], 'spd': [null, null, null], 'pwr': [null, null, null],
+                'cad': [null, null, null], 'alt': [null, null, null],
+                'dist': [0, 75, 150], 'lat': lat, 'lng': lat,
+              }),
+            _ => fail(),
+          },
+          EnduranceActivityPage(key: ValueKey(lat), id: 'a1'),
+        );
+        await tester.drag(find.byType(ListView), const Offset(0, -600));
+        await tester.pump();
+        expect(find.textContaining('Percurso curto'), shown ? findsOneWidget : findsNothing);
+        expect(find.text('Percurso'), shown ? findsOneWidget : findsNothing);
+      }
+    });
   });
 }

@@ -173,6 +173,30 @@ void main() {
       expect(find.text('Composição corporal'), findsWidgets);
     });
 
+    testWidgets('ver: "Abrir" do Revisar seções navega mesmo só leitura (APP 5f872e0)', (tester) async {
+      await pump(
+        tester,
+        (r) => switch ((r.method, r.url.path)) {
+          ('GET', '/api/avaliacoes/v1') => ok(_avaliacao('v1',
+              status: 'finalizada',
+              presencial: {'secoes': ['comp'], 'metas': ['Dormir 7 h']},
+              composition: {'weight': 70.0, 'bodyFatPercent': 24.0})),
+          ('GET', '/api/avaliacoes') => ok(const []),
+          ('GET', '/api/professional-preferences') => ok(const <String, Object?>{}),
+          ('POST', '/api/avaliacoes/presencial/calcular') => ok({'avaliado': _avaliado}),
+          _ => fail(404, 'Não encontrado.'),
+        },
+        const PresencialFlowPage(studentId: 's1', ver: 'v1'),
+      );
+      final abrir = find.text('Abrir');
+      await tester.scrollUntilVisible(abrir, 300, scrollable: find.byType(Scrollable).first);
+      await tester.tap(abrir);
+      await settle(tester);
+      expect(find.text('Resultado'), findsNothing);
+      expect(find.textContaining('só leitura'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('apresentação: capa com antes × depois e troca de slide', (tester) async {
       await pump(
         tester,

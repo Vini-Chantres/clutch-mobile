@@ -5,6 +5,7 @@ import 'package:clutch/api/api_client.dart';
 import 'package:clutch/auth/auth_api.dart';
 import 'package:clutch/auth/auth_state.dart';
 import 'package:clutch/auth/session_store.dart';
+import 'package:clutch/endurance/endurance_logic.dart' show parseKm;
 import 'package:clutch/endurance/endurance_models.dart';
 import 'package:clutch/endurance/run_tracker.dart';
 import 'package:clutch/pages/endurance/editor/endurance_editor_page.dart';
@@ -94,6 +95,47 @@ Future<void> _show(WidgetTester tester, Finder finder) async {
 Map<String, dynamic> _body(http.Request r) => jsonDecode(r.body) as Map<String, dynamic>;
 
 void main() {
+  test('km digitados aceitam vírgula e ponto (APP ParseKm)', () {
+    for (final (text, km) in [('5,3', 5.3), ('5.3', 5.3), (' ,5 ', 0.5), ('10', 10.0), ('abc', null), ('0', null), ('', null), ('1001', null), ('1e3', null)]) {
+      expect(parseKm(text), km, reason: text);
+    }
+  });
+
+  testWidgets('sem GPS: a distância digitada com vírgula vai em metros', (tester) async {
+    var now = DateTime(2026, 12, 8, 7);
+    final tracker = RunTracker(
+      positions: () => StreamController<GpsFix>(onCancel: () async {}).stream,
+      keepAwake: (_) async {},
+      alert: () {},
+      now: () => now,
+    );
+    final calls = await _pump(tester, (r) => switch (r.url.path) {
+          '/api/endurance/activities/recorded' => _ok({'activityId': 'a1', 'duplicate': false}),
+          _ => _ok(_workout()),
+        }, EnduranceRunPage(id: 'w1', tracker: tracker, now: () => now));
+    expect(find.textContaining('Pode bloquear a tela'), findsOneWidget);
+    await tester.tap(find.text('Começar'));
+    await tester.pump();
+    now = now.add(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Finalizar'));
+    await tester.pump();
+    await tester.tap(find.text('Toque de novo para finalizar'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, '0');
+    await tester.pump();
+    expect(find.text('Use só números, por exemplo 5,3.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '5,3');
+    await tester.pump();
+    expect(find.text('Use só números, por exemplo 5,3.'), findsNothing);
+    await tester.ensureVisible(find.text('Salvar atividade'));
+    await tester.tap(find.text('Salvar atividade'));
+    await tester.pump(const Duration(milliseconds: 300));
+    final post = calls.singleWhere((c) => c.url.path == '/api/endurance/activities/recorded');
+    expect(_body(post)['distanceMeters'], 5300);
+    await tester.pump(const Duration(milliseconds: 300));
+  });
+
   test('cor da linha no editor e métricas por modalidade', () {
     EnduranceWorkoutItem s(String kind, [EnduranceStepTarget? t]) => EnduranceWorkoutItem(kind: kind, target: t);
     expect(previewZone(s('active', const EnduranceStepTarget('pace', 'zone', 4, 4))), 4);

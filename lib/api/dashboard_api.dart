@@ -256,6 +256,7 @@ class StudentRosterItem {
     this.whatsapp,
     this.selfAssessmentAlerts = const [],
     this.missingBirthDate = false,
+    this.atendimento,
   });
 
   factory StudentRosterItem.fromJson(Map<String, dynamic> j) => StudentRosterItem(
@@ -277,6 +278,29 @@ class StudentRosterItem {
         selfAssessmentAlerts: _list(j['selfAssessmentAlerts'],
             (a) => SelfAssessmentAlert(a['kind'] as String, a['text'] as String, a['bad'] as bool)),
         missingBirthDate: j['missingBirthDate'] as bool? ?? false,
+        atendimento: j['atendimento'] as String?,
+      );
+
+  /// O mesmo aluno com outro atendimento (a lista troca só o campo depois de gravar).
+  StudentRosterItem withAtendimento(String? value) => StudentRosterItem(
+        studentId: studentId,
+        name: name,
+        email: email,
+        objetivo: objetivo,
+        planName: planName,
+        hasNutritionist: hasNutritionist,
+        linkId: linkId,
+        linkKind: linkKind,
+        lastWorkoutAt: lastWorkoutAt,
+        weeks: weeks,
+        planId: planId,
+        planUpdatedAt: planUpdatedAt,
+        workoutsPerWeek: workoutsPerWeek,
+        lastAssessmentAt: lastAssessmentAt,
+        whatsapp: whatsapp,
+        selfAssessmentAlerts: selfAssessmentAlerts,
+        missingBirthDate: missingBirthDate,
+        atendimento: value,
       );
 
   final String studentId, name, email, linkKind;
@@ -288,6 +312,9 @@ class StudentRosterItem {
   final int workoutsPerWeek;
   final List<SelfAssessmentAlert> selfAssessmentAlerts;
   final bool missingBirthDate;
+
+  /// "Presencial", "Online", "Hibrido" ou nulo (sem marcar), do vínculo (PROMPT 13).
+  final String? atendimento;
 }
 
 /// Convite pendente do personal: vínculo do app ou cadastro assistido.

@@ -254,6 +254,12 @@ class _EnduranceActivityPageState extends State<EnduranceActivityPage> {
           ),
           Text('Início e fim ficam fora do desenho, para não mostrar onde você mora.', style: TextStyle(color: c.textFaint, fontSize: 13)),
         ]),
+      // Houve GPS, mas tudo caiu nos 200 m das pontas: sem o aviso, parecia que o mapa falhou.
+      if (track == null && _streams?.lat != null)
+        EndCard(head: cardHead(context, 'Percurso'), children: [
+          Text('Percurso curto: o mapa fica oculto para proteger o início e o fim do trajeto.',
+              style: TextStyle(color: c.textMuted, fontSize: 13)),
+        ]),
       _lapsCard(context, c, a),
       _plannedCard(context, c, a),
       if (zones != null && zones.length == 5 && zones.fold<int>(0, (x, y) => x + y) > 0) _zonesCard(context, c, a, zones),

@@ -67,7 +67,7 @@ class Food {
         servings: jsonList(j['servings'], FoodServing.fromJson),
         group: j['group'] as String?,
         displayName: j['displayName'] as String?,
-        synonyms: j['synonyms'] as String?,
+        synonyms: (j['synonyms'] as List?)?.cast<String>(),
         isLiquid: j['isLiquid'] as bool? ?? false,
         defaultServingName: j['defaultServingName'] as String?,
         defaultServingQuantity: jsonDouble(j['defaultServingQuantity']),
@@ -78,7 +78,8 @@ class Food {
   final String id, name;
   final int version;
   final double calories, protein, carbohydrates, fat, fiber;
-  final String? source, externalId, group, displayName, synonyms, defaultServingName, category;
+  final String? source, externalId, group, displayName, defaultServingName, category;
+  final List<String>? synonyms;
   final List<FoodServing> servings;
   final bool isLiquid;
   final double? defaultServingQuantity;
@@ -175,8 +176,8 @@ class SaveFoodRequest {
 
 class FoodImportFailure {
   const FoodImportFailure(this.item, this.error);
-  factory FoodImportFailure.fromJson(Json j) => FoodImportFailure(j['item'] as int, j['error'] as String);
-  final int item;
+  factory FoodImportFailure.fromJson(Json j) => FoodImportFailure(j['item'] as String, j['error'] as String);
+  final String item;
   final String error;
 }
 

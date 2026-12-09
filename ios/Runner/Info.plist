@@ -7,6 +7,10 @@
 	<string>A câmera é usada para tirar a foto do cartão de compartilhar o treino.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>O CLUTCH usa sua localização durante o treino de endurance para medir a distância e desenhar o percurso.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>O cartão do treino é salvo na sua galeria quando você toca em Salvar na galeria.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

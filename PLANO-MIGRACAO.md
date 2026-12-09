@@ -144,7 +144,7 @@ filtros e cartões empilham no celular; o `Appointment` do início passa a ser o
 **Feito** (PR da F7), com o treino feito no app do APP `9f5055e` (`/endurance/executar/{id}`, nova rota na
 tabela: 68 páginas). Pacotes novos: `geolocator` e `wakelock_plus` (corrida com GPS e tela acesa) e `file_picker`
 (enviar o .fit). Diferenças: o GPS só funciona com o app na tela, como a `dev` do APP — o GPS com tela apagada
-(APP #218, `feature/endurance-pendencias`) entra quando for mergeado; a volta do Garmin (OAuth) cai no site, porque o
+(APP #218) entrou na F9; a volta do Garmin (OAuth) cai no site, porque o
 app ainda não tem deep link próprio; gráficos da atividade com toque/arraste no lugar do hover; datas pelo seletor do
 sistema. `SaChip` e o `AiPlanRequestSummary` ficaram únicos (autoavaliação/plano IA e histórico do plano).
 
@@ -162,6 +162,11 @@ em vários casos o Google, exigem a compra da própria loja para assinatura digi
 `/admin/planos`, `/admin/cupons`, `/admin/noticias`, `/admin/playlist`, `/admin/avaliacoes-profissionais`,
 `/admin/relogios`, `/admin/comissao`.
 
+**Feito** (branch `feat/f9-admin`). As 12 telas, menos `/admin/gyms`, que segue desligada como no APP. Contas com
+retroativa pela F5; exercícios e alimentos com importação (modelo baixado pela folha de compartilhar); planos, cupons,
+lojas e playlist com imagens da galeria; notícias, eventos de relógio e comissão. Tabelas viram cartões no celular.
+Corrigidos dois erros de leitura anteriores: `Food.synonyms` (a API manda lista) e `FoodImportFailure.item` (texto).
+
 ### F10 — Lojas e CI
 Build Android assinado, build iOS (precisa de Mac e conta Apple), workflow no runner próprio.
 Actions hospedadas pelo GitHub não estão disponíveis na conta.
@@ -178,4 +183,8 @@ Actions hospedadas pelo GitHub não estão disponíveis na conta.
    - `7f6d02e` enquadrar a foto antes de enviar (`PhotoCropper`, `photo-crop.js`): portado na F5.
    - `9f5055e` treino de endurance feito no app e "Enviar para o relógio" (`EnduranceRun`): portado na F7.
    - `20ef4c8` escolher um plano na Nova cobrança (`FinanceNewCharge`): portado na F8 (APP `0efd37c`, 07/12).
-   Nenhuma toca as telas já portadas (F0–F8).
+   - `b2fb4ec` Meus alunos compacto com atendimento, Início com 5 atividades, página `/atividades`, ⋯ nos planos
+     (prompt 13): portado na F9 (APP `6f95c50`, 09/12).
+   - `5f872e0` "Abrir" do Revisar seções na presencial já feita: portado na F9.
+   - `30c273f` + `646dfb9` GPS com a tela apagada (serviço em primeiro plano no Android, modo de fundo no iOS) e
+     distância com vírgula: portado na F9; o GPS em segundo plano só foi testado com mocks.

@@ -65,8 +65,8 @@ Future<void> _pumpApp(WidgetTester tester, MemorySessionStore store, MockClient 
 
 void main() {
   group('tabela de rotas', () {
-    test('tem as 68 páginas do Shared, sem caminho repetido', () {
-      expect(kPages, hasLength(68));
+    test('tem as 69 páginas do Shared, sem caminho repetido', () {
+      expect(kPages, hasLength(69));
       final paths = [for (final p in kPages) ...p.paths];
       expect(paths.toSet(), hasLength(paths.length));
       expect(paths.every((p) => p.startsWith('/')), isTrue);
@@ -324,7 +324,7 @@ void main() {
   // Fumaça da F2: cada tela abre em 390 px em cada papel, com a API fora do ar (404 em
   // tudo), sem estouro de layout nem exceção. Cobre os estados de erro e vazio.
   for (final role in ['student', 'personal', 'nutritionist', 'admin']) {
-    testWidgets('telas da F2 e F3 abrem sem erro como $role', (tester) async {
+    testWidgets('telas da F2 à F9 abrem sem erro como $role', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -352,7 +352,10 @@ void main() {
         '/endurance/atividades/99999999-9999-9999-9999-999999999999', '/endurance/treino/novo',
         '/endurance/treino/99999999-9999-9999-9999-999999999999', '/endurance/biblioteca/novo',
         '/endurance/executar/99999999-9999-9999-9999-999999999999', '/plano-ia',
-        '/planos', '/assinatura', '/assinatura/retorno', '/financeiro', '/financeiro/meu',
+        '/planos', '/assinatura', '/assinatura/retorno', '/financeiro', '/financeiro/meu', '/atividades',
+        '/admin/users', '/admin/users/66666666-6666-6666-6666-666666666666', '/admin/exercises', '/admin/alimentos',
+        '/admin/lojas', '/admin/planos', '/admin/cupons', '/admin/noticias', '/admin/playlist',
+        '/admin/avaliacoes-profissionais', '/admin/relogios', '/admin/comissao',
       ]) {
         GoRouter.of(tester.element(find.byType(Scaffold).first)).go(path);
         // pump com tempo, não pumpAndSettle: o carrossel de cupons e o Skeleton animam sem fim.

@@ -64,6 +64,16 @@ double haversine(double lat1, double lon1, double lat2, double lon2) {
   return 2 * r * math.asin(math.min(1, math.sqrt(h)));
 }
 
+/// `EnduranceRun.ParseKm`: km digitados com vírgula ou ponto ("5,3", "5.3", ",5"); vazio,
+/// inválido ou fora de 0–1000 vira nulo.
+double? parseKm(String? text) {
+  var normalized = (text ?? '').trim().replaceAll('.', ',');
+  if (normalized.startsWith(',')) normalized = '0$normalized';
+  if (!RegExp(r'^\d+(,\d*)?$').hasMatch(normalized)) return null;
+  final km = double.parse(normalized.replaceAll(',', '.').replaceAll(RegExp(r'\.$'), ''));
+  return km > 0 && km <= 1000 ? km : null;
+}
+
 /// `ToString("0.#", InvariantCulture)` para coordenadas de SVG.
 String _svg(double v) {
   final s = ((v * 10).round() / 10).toStringAsFixed(1);

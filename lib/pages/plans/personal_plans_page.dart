@@ -12,9 +12,12 @@ import '../../api/training_api.dart';
 import '../../app/format.dart';
 import '../../finance/finance_models.dart' show LateStudent;
 import '../../theme/app_theme.dart';
+import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
 import '../../training/plan_editing.dart';
 import '../../training/text_key.dart';
+import '../../widgets/app_icon.dart';
+import '../../widgets/atendimento_picker.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/confirmation.dart';
 import '../../widgets/feedback.dart';
@@ -50,13 +53,14 @@ enum _InviteKind { studentPersonal, nutritionistPersonal }
 
 typedef _Pending = ({String id, String name, bool awaitingMyResponse, _InviteKind kind, DateTime? createdAt});
 
-/// `PersonalPlans.razor` (`/alunos`, só personal): quem precisa do personal agora vem
-/// primeiro, com o atalho do momento na linha e o resto na ficha. A lista do gestor de
+/// `PersonalPlans.razor` (`/alunos`, só personal): lista compacta (PROMPT 13) com atendimento,
+/// alertas em código curto e o resto no ⋯ e na ficha. A lista do gestor de
 /// academia fica de fora: o papel está desligado (academias), como no route_table.
 class PersonalPlansPage extends StatefulWidget {
   const PersonalPlansPage({super.key});
 
-  static const pageSize = 10;
+  // 25 por página (PROMPT 13): 39 alunos cabem em duas páginas.
+  static const pageSize = 25;
 
   @override
   State<PersonalPlansPage> createState() => _PersonalPlansPageState();
@@ -73,8 +77,10 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
   List<CareLink> _nutritionistLinks = const [];
   List<AssistedRegistration> _assisted = const [];
 
-  // Abre sempre em "Todos", em ordem alfabética, de 10 em 10.
+  // Abre sempre em "Todos", em ordem alfabética, de 25 em 25.
   String _filter = 'todos';
+  // Atendimento (PROMPT 13): "todos", "Presencial", "Online", "Hibrido" ou "sem"; combina com _filter.
+  String _mode = 'todos';
   final _query = TextEditingController();
   int _page = 1;
   final Set<String> _selected = {};
@@ -153,13 +159,16 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
 
   // ─── Lista ───
 
-  int _countFor(String filter) =>
-      filter == 'conv' ? _pendingCount : _statuses.where((s) => rosterMatches(s, filter)).length;
+  int _countFor(String filter) => filter == 'conv'
+      ? _pendingCount
+      : _statuses.where((s) => rosterMatchesMode(s, _mode) && rosterMatches(s, filter)).length;
+
+  int _countForMode(String mode) => _statuses.where((s) => rosterMatchesMode(s, mode)).length;
 
   List<RosterStatus> get _visible {
     final q = _query.text;
     return _statuses
-        .where((s) => rosterMatches(s, _filter))
+        .where((s) => rosterMatchesMode(s, _mode) && rosterMatches(s, _filter))
         .where((s) => TextKey.contains('${s.student.name} ${s.student.objetivo ?? ''} ${s.student.planName ?? ''}', q))
         .toList()
       ..sort((a, b) => TextKey.fold(a.student.name).compareTo(TextKey.fold(b.student.name)));
@@ -246,6 +255,57 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
         _confirmEnd = null;
         if (key == 'conv') _invitesOpen = true;
       });
+
+  void _setMode(String key) => setState(() {
+        _mode = key;
+        if (_filter == 'conv') _filter = 'todos';
+        _page = 1;
+        _confirmEnd = null;
+      });
+
+  // Os chips de atenção ligam e desligam: tocar no ativo volta a "todos".
+  void _toggleFilter(String key) => _setFilter(_filter == key ? 'todos' : key);
+
+  /// Ficha (um aluno) e lote: grava na API e troca só o campo na lista, sem recarregar tudo.
+  Future<bool> _setAtendimento(List<String> studentIds, String? atendimento) async {
+    setState(() {
+      _error = null;
+      _info = null;
+      _busy = true;
+    });
+    final result = await _links.setAtendimento(studentIds, atendimento);
+    if (!mounted) return false;
+    setState(() {
+      _busy = false;
+      if (!result.isSuccess) {
+        _error = result.error;
+        return;
+      }
+      final ids = studentIds.toSet();
+      _statuses = [
+        for (final st in _statuses)
+          ids.contains(st.student.studentId) && st.student.linkKind == 'aluno'
+              ? RosterStatus(
+                  student: st.student.withAtendimento(atendimento),
+                  alerts: st.alerts,
+                  score: st.score,
+                  shortcut: st.shortcut,
+                  planAgeDays: st.planAgeDays,
+                  lastWorkoutDays: st.lastWorkoutDays,
+                  assessmentAgeDays: st.assessmentAgeDays,
+                  weekDone: st.weekDone,
+                  weekTarget: st.weekTarget,
+                )
+              : st,
+      ];
+      _students = [for (final st in _statuses) st.student];
+      if (ids.length > 1) {
+        final updated = result.value!;
+        _info = updated == 1 ? 'Atendimento marcado em 1 aluno.' : 'Atendimento marcado em $updated alunos.';
+      }
+    });
+    return result.isSuccess;
+  }
 
   void _toggleSelect(String id, bool on) => setState(() {
         on ? _selected.add(id) : _selected.remove(id);
@@ -353,9 +413,9 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
         'E-mail reenviado.',
       );
 
-  Future<InvitationDispatch?> _invite(String email, String? name) async {
+  Future<InvitationDispatch?> _invite(String email, String? name, {String? atendimento}) async {
     setState(() => _busy = true);
-    final result = await _links.inviteTrainerStudent(email, targetName: name);
+    final result = await _links.inviteTrainerStudent(email, targetName: name, atendimento: atendimento);
     if (!mounted) return null;
     setState(() => _busy = false);
     if (!result.isSuccess) {
@@ -387,7 +447,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
   }
 
   Future<void> _openAssistedRegistration() async {
-    final message = await showAssistedRegistration(context, _links);
+    final message = await showAssistedRegistration(context, _links, showAtendimento: true);
     if (message == null || !mounted) return;
     setState(() => _info = message);
     await _load();
@@ -398,6 +458,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
   Future<void> _openSheet(RosterStatus status, StudentTab tab, {bool startCreating = false, bool endurance = false}) {
     final student = status.student;
     var current = tab, creating = startCreating, inEndurance = endurance;
+    var atendimento = student.atendimento;
     return showSideDrawer<void>(
       context,
       title: student.name,
@@ -421,6 +482,17 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
               ('Avaliação', TextSpan(text: status.assessmentAgeDays == null ? '—' : '${status.assessmentAgeDays} d')),
             ]),
             StudentAlertBadges(status: status, hideWhenFine: true),
+            if (student.linkKind == 'aluno') ...[
+              const SizedBox(height: AppSpace.x2),
+              AtendimentoPicker(
+                label: 'Atendimento',
+                value: atendimento,
+                disabled: _busy,
+                onChanged: (v) async {
+                  if (await _setAtendimento([student.studentId], v) && sheet.mounted) setSheet(() => atendimento = v);
+                },
+              ),
+            ],
             const SizedBox(height: AppSpace.x2),
             Container(
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
@@ -537,6 +609,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
     _clearMessages();
     final name = TextEditingController(), email = TextEditingController();
     var copied = false;
+    String? atendimento;
     await showSideDrawer<void>(
       context,
       title: 'Convidar aluno',
@@ -553,7 +626,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
           }
           final targetName = name.text.trim().isEmpty ? null : name.text.trim();
           setDrawer(() {});
-          final invitation = await _invite(address, targetName);
+          final invitation = await _invite(address, targetName, atendimento: atendimento);
           if (invitation == null || !mounted) {
             if (drawer.mounted) setDrawer(() {});
             return;
@@ -604,6 +677,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
               keyboardType: TextInputType.emailAddress,
               onSubmitted: (_) => byEmail(),
             ),
+            AtendimentoPicker(value: atendimento, disabled: _busy, onChanged: (v) => setDrawer(() => atendimento = v)),
             Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
               AppButton.primary(label: _busy ? 'Enviando...' : 'Enviar por e-mail', onPressed: _busy ? null : byEmail),
               AppButton(label: 'Enviar por WhatsApp', onPressed: _busy ? null : byWhatsapp),
@@ -691,6 +765,8 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
     final page = _page > totalPages ? totalPages : _page;
     final items = visible.skip((page - 1) * PersonalPlansPage.pageSize).take(PersonalPlansPage.pageSize).toList();
     return [
+      _modes(),
+      const SizedBox(height: AppSpace.x2),
       Semantics(
         container: true,
         label: 'Filtrar alunos',
@@ -698,7 +774,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
           for (final (key, label) in rosterFilters(_prefs))
             ChipButton(
               selected: _filter == key,
-              onPressed: () => _setFilter(key),
+              onPressed: () => _toggleFilter(key),
               child: Text.rich(TextSpan(children: [
                 TextSpan(text: label),
                 TextSpan(text: '  ${_countFor(key)}', style: const TextStyle(fontFamily: AppFonts.mono)),
@@ -738,7 +814,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AppSpace.x2, vertical: AppSpace.x3),
                     child: Text(
-                      _filter == 'att' && _query.text.trim().isEmpty
+                      _filter == 'att' && _mode == 'todos' && _query.text.trim().isEmpty
                           ? 'Nenhum aluno precisando de atenção agora. Bom sinal.'
                           : 'Nenhum aluno neste filtro.',
                       style: TextStyle(color: c.textMuted),
@@ -749,6 +825,19 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
                   _row(s),
                 ],
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpace.x1),
+            child: Text.rich(
+              TextSpan(children: [
+                for (final (i, (code, text)) in _legend.indexed) ...[
+                  if (i > 0) const TextSpan(text: ' · '),
+                  TextSpan(text: code, style: const TextStyle(fontFamily: AppFonts.mono)),
+                  TextSpan(text: ' $text'),
+                ],
+              ]),
+              style: TextStyle(color: c.textMuted, fontSize: 12.5),
             ),
           ),
           if (totalPages > 1)
@@ -766,231 +855,304 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
     ];
   }
 
-  /// `.mya-row` em cartão (o celular fica sempre abaixo dos 860 px do APP): quem em cima,
-  /// as quatro células em 2×2 com o rótulo em cima e as ações embaixo.
-  Widget _row(RosterStatus s) {
-    final c = context.colors;
-    final student = s.student;
-    final selected = _selected.contains(student.studentId);
-    Widget cell(String label, List<Widget> children) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 2,
-          children: [
-            Text(label.toUpperCase(), style: TextStyle(color: c.textFaint, fontSize: 10.9, letterSpacing: 0.4)),
-            ...children,
-          ],
-        );
-    Text b(String text, {Color? color, bool isMono = false}) => Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: isMono
-              ? mono(context, weight: FontWeight.w600, color: color ?? c.text)
-              : TextStyle(color: color ?? c.text, fontWeight: FontWeight.w600),
-        );
-    Text small(String text, Color color) => Text(text, style: TextStyle(color: color, fontSize: 12.5));
+  static const _legend = [
+    ('14d', 'parado há 14 dias'),
+    ('0×', 'nunca treinou'),
+    ('7s', 'plano há 7 semanas'),
+    ('AV', 'avaliação'),
+    ('∅', 'sem plano'),
+    ('↔', 'lados diferentes'),
+    ('⚠', 'alerta na autoavaliação'),
+    ('↓', 'adesão baixa'),
+    ('DN', 'sem nascimento'),
+    (r'R$', 'pagamento atrasado'),
+  ];
 
-    final plan = cell('Plano atual', [
-      if (student.planName == null) ...[b('Sem plano', color: c.textFaint), small('aplique um da biblioteca', c.textMuted)]
-      else ...[
-        b(student.planName!),
-        small('atualizado ${ago(s.planAgeDays)}', s.has(RosterAlertKind.stalePlan) ? c.warningText : c.textMuted),
-      ],
-    ]);
-    final week = cell('Semana', [
-      if (s.weekTarget == 0)
-        small('—', c.textMuted)
-      else
-        Semantics(
-          label: '${s.weekDone} de ${s.weekTarget} treinos na semana',
-          excludeSemantics: true,
-          child: Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (var i = 0; i < s.weekTarget; i++)
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: i < s.weekDone ? c.textMuted : null,
-                    border: Border.all(color: i < s.weekDone ? c.textMuted : c.textFaint),
-                    shape: BoxShape.circle,
+  /// `.mya-modes`: chave segmentada de atendimento acima dos chips de atenção.
+  Widget _modes() {
+    final c = context.colors;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: c.surface,
+          border: Border.all(color: c.border),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        child: Semantics(
+          container: true,
+          label: 'Filtrar por atendimento',
+          child: Wrap(children: [
+            for (final (i, (key, label)) in rosterModes.indexed)
+              Semantics(
+                button: true,
+                selected: _mode == key,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _setMode(key),
+                  child: AnimatedContainer(
+                    duration: AppMotion.of(context, AppMotion.quick),
+                    constraints: const BoxConstraints(minHeight: kMinTouch),
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.x2),
+                    decoration: BoxDecoration(
+                      color: _mode == key ? c.accent : null,
+                      border: i == 0 ? null : Border(left: BorderSide(color: c.border)),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(label,
+                          style: TextStyle(
+                              color: _mode == key ? c.onAccent : c.textMuted, fontWeight: FontWeight.w600)),
+                      const SizedBox(width: 4),
+                      Text('${_countForMode(key)}', style: mono(context, color: _mode == key ? c.onAccent : c.textMuted)),
+                    ]),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text('${s.weekDone}/${s.weekTarget}', style: mono(context, size: 12.8, color: c.textMuted)),
               ),
-            ],
-          ),
+          ]),
         ),
-    ]);
-    final last = s.lastWorkoutDays;
-    final lastCell = cell('Último treino', [
-      if (last == null)
-        b('Nunca', color: c.textFaint)
-      else ...[
-        b(last == 0 ? 'Hoje' : 'há $last ${last == 1 ? 'dia' : 'dias'}', isMono: true),
-        if (s.has(RosterAlertKind.inactive)) small('parado', c.dangerText),
-      ],
-    ]);
-    final age = s.assessmentAgeDays;
-    final assessment = cell('Avaliação', [
-      if (age == null) ...[b('Nunca', color: c.textFaint), small('fazer a 1ª', c.warningText)]
-      else if (age > _prefs.alertAssessmentDays) ...[b('há $age dias', isMono: true), small('vencida', c.warningText)]
-      else ...[b('em ${_prefs.alertAssessmentDays - age} dias', isMono: true), small('próxima', c.textMuted)],
-    ]);
-
-    final whatsapp = rosterWhatsappLink(s);
-    final shortcut = s.shortcut;
-    Widget? shortcutButton;
-    if (shortcut != null) {
-      shortcutButton = ChipButton(
-        onPressed: () => switch (shortcut.kind) {
-          ShortcutKind.whatsapp => openExternal(whatsapp),
-          ShortcutKind.updatePlan => context.go('/treinos/${student.planId}?editar=true'),
-          ShortcutKind.scheduleAssessment => context.go('/agenda?aluno=${student.studentId}&tipo=avaliacao'),
-          ShortcutKind.buildPlan => _openSheet(s, StudentTab.treinos, startCreating: true),
-        },
-        child: Text(shortcut.text),
-      );
-    }
-
-    return Container(
-      color: selected ? c.accentSoft : null,
-      padding: const EdgeInsets.all(AppSpace.x2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 24,
-                height: 40,
-                child: Checkbox(
-                  value: selected,
-                  activeColor: c.accent,
-                  semanticLabel: 'Selecionar ${student.name}',
-                  onChanged: (on) => _toggleSelect(student.studentId, on == true),
-                ),
-              ),
-              const SizedBox(width: AppSpace.x2),
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ExcludeSemantics(
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: c.surface2, shape: BoxShape.circle),
-                        child: Text(rosterInitials(student.name),
-                            style: TextStyle(color: c.sand, fontSize: 12.8, fontWeight: FontWeight.w800)),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.x2),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 2,
-                        children: [
-                          Text(student.name, style: TextStyle(color: c.text, fontWeight: FontWeight.w700)),
-                          if ((student.objetivo ?? '').trim().isEmpty)
-                            small('objetivo não informado', c.textFaint)
-                          else
-                            Text(student.objetivo!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: c.textMuted, fontSize: 12.5)),
-                          StudentAlertBadges(status: s),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpace.x1),
-          Padding(
-            padding: const EdgeInsets.only(left: 40),
-            child: Column(
-              spacing: AppSpace.x1,
-              children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: plan),
-                  const SizedBox(width: AppSpace.x2),
-                  Expanded(child: week),
-                ]),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: lastCell),
-                  const SizedBox(width: AppSpace.x2),
-                  Expanded(child: assessment),
-                ]),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpace.x1),
-          Row(
-            children: [
-              if (shortcutButton != null) Flexible(child: shortcutButton),
-              const Spacer(),
-              ChipButton(onPressed: () => _openSheet(s, StudentTab.treinos), child: const Text('Abrir ficha')),
-              const SizedBox(width: AppSpace.x1),
-              _moreMenu(s, whatsapp),
-            ],
-          ),
-          if (_confirmEnd == student.studentId)
-            Container(
-              margin: const EdgeInsets.only(top: AppSpace.x1),
-              padding: const EdgeInsets.all(AppSpace.x2),
-              decoration: BoxDecoration(
-                color: c.dangerBg,
-                border: Border.all(color: c.dangerText),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: Semantics(
-                container: true,
-                label: 'Confirmar encerramento',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpace.x2,
-                  children: [
-                    Text.rich(
-                      TextSpan(children: [
-                        const TextSpan(text: 'Encerrar o vínculo com '),
-                        TextSpan(text: student.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        const TextSpan(
-                            text: '? Ele deixa de ver os treinos e a dieta que você prescreveu. O histórico fica guardado.'),
-                      ]),
-                      style: TextStyle(color: c.text),
-                    ),
-                    Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
-                      ChipButton(onPressed: () => setState(() => _confirmEnd = null), child: const Text('Cancelar')),
-                      AppButton.danger(label: 'Encerrar vínculo', onPressed: _busy ? null : () => _endLink(student)),
-                    ]),
-                  ],
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }
 
-  /// `.mya-more`: abas da ficha, Endurance, WhatsApp e encerrar vínculo.
-  Widget _moreMenu(RosterStatus s, String? whatsapp) {
+  /// `.mya-row` em cartão (o celular fica sempre abaixo dos 900 px do APP): quem em cima, as
+  /// seis células em 2×3 com o rótulo em cima e as ações embaixo. Tocar no cartão abre a ficha.
+  Widget _row(RosterStatus s) {
     final c = context.colors;
+    final student = s.student;
+    final selected = _selected.contains(student.studentId);
+    Widget cell(String label, Widget child) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 2,
+          children: [
+            Text(label.toUpperCase(), style: TextStyle(color: c.textFaint, fontSize: 10.9, letterSpacing: 0.4)),
+            child,
+          ],
+        );
+    Text t(String text, {Color? color, bool isMono = false}) => Text(
+          text,
+          style: isMono ? mono(context, size: 14, color: color ?? c.text) : TextStyle(color: color ?? c.text, fontSize: 14),
+        );
+    Widget pill(String text, Color color, {required String tip, bool isMono = false}) => Tooltip(
+          message: tip,
+          child: Semantics(
+            label: tip,
+            excludeSemantics: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                border: Border.all(color: color),
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+              ),
+              child: Text(text,
+                  style: isMono
+                      ? mono(context, size: 11.5, weight: FontWeight.w600, color: color).copyWith(height: 20 / 11.5)
+                      : TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w600, height: 20 / 11.5)),
+            ),
+          ),
+        );
+
+    final mode = atendimentoLabel(student.atendimento);
+    final atend = cell(
+        'Atendimento',
+        mode == null
+            ? t('—', color: c.textFaint)
+            : Container(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.x1),
+                decoration: BoxDecoration(
+                  border: Border.all(color: c.border),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(mode, style: TextStyle(color: c.text, fontSize: 12, height: 22 / 12)),
+              ));
+    final plan = cell('Plano', student.planName == null ? t('—', color: c.textFaint) : t(student.planName!));
+    final week = cell(
+      'Semana',
+      s.weekTarget == 0
+          ? t('—', color: c.textFaint)
+          : Semantics(
+              label: '${s.weekDone} de ${s.weekTarget} treinos na semana',
+              excludeSemantics: true,
+              child: Wrap(spacing: 4, runSpacing: 4, children: [
+                for (var i = 0; i < s.weekTarget; i++)
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: i < s.weekDone ? c.textMuted : null,
+                      border: Border.all(color: i < s.weekDone ? c.textMuted : c.textFaint),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+              ]),
+            ),
+    );
+    final last = s.lastWorkoutDays;
+    final lastCell = cell(
+        'Último treino',
+        switch (last) {
+          null => t('nunca', color: c.textFaint, isMono: true),
+          0 => t('hoje', isMono: true),
+          1 => t('ontem', isMono: true),
+          final d => t('há $d d', isMono: true, color: s.has(RosterAlertKind.inactive) ? c.dangerText : null),
+        });
+    final age = s.assessmentAgeDays;
+    final assessment = cell(
+        'Avaliação',
+        age == null
+            ? t('fazer a 1ª', color: c.warningText, isMono: true)
+            : age > _prefs.alertAssessmentDays
+                ? t('vencida', color: c.warningText, isMono: true)
+                : t('em ${_prefs.alertAssessmentDays - age} dias', isMono: true));
+    final alerts = cell(
+      'Alertas',
+      Wrap(spacing: 4, runSpacing: 4, children: [
+        if (s.alerts.isEmpty) pill('ok', c.successText, tip: 'Em dia'),
+        for (final a in s.alerts) pill(a.code, a.bad ? c.dangerText : c.warningText, tip: a.text, isMono: true),
+      ]),
+    );
+    final whatsapp = rosterWhatsappLink(s);
+
+    Widget pair(Widget a, Widget b) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: a),
+          const SizedBox(width: AppSpace.x2),
+          Expanded(child: b),
+        ]);
+
+    return Material(
+      color: selected ? c.accentSoft : Colors.transparent,
+      child: InkWell(
+        onTap: () => _openSheet(s, StudentTab.treinos),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.x2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  SizedBox(
+                    width: 24,
+                    height: 40,
+                    child: Checkbox(
+                      value: selected,
+                      activeColor: c.accent,
+                      semanticLabel: 'Selecionar ${student.name}',
+                      onChanged: (on) => _toggleSelect(student.studentId, on == true),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.x2),
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: c.surface2, shape: BoxShape.circle),
+                      child: Text(rosterInitials(student.name),
+                          style: TextStyle(color: c.sand, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.x1),
+                  Expanded(
+                    child: Text(student.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: c.text, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpace.x1),
+              Padding(
+                padding: const EdgeInsets.only(left: 40),
+                child: Column(
+                  spacing: AppSpace.x1,
+                  children: [pair(atend, plan), pair(week, lastCell), pair(assessment, alerts)],
+                ),
+              ),
+              const SizedBox(height: AppSpace.x1),
+              Row(
+                spacing: AppSpace.x1,
+                children: [
+                  if (whatsapp != null)
+                    Tooltip(
+                      message: 'WhatsApp',
+                      child: Semantics(
+                        button: true,
+                        label: 'WhatsApp de ${student.name}',
+                        child: _iconButton(AppIcon('chat-bubble', size: 20, color: c.text), () => openExternal(whatsapp)),
+                      ),
+                    ),
+                  _moreMenu(s),
+                ],
+              ),
+              if (_confirmEnd == student.studentId)
+                Container(
+                  margin: const EdgeInsets.only(top: AppSpace.x1),
+                  padding: const EdgeInsets.all(AppSpace.x2),
+                  decoration: BoxDecoration(
+                    color: c.dangerBg,
+                    border: Border.all(color: c.dangerText),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  child: Semantics(
+                    container: true,
+                    label: 'Confirmar encerramento',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppSpace.x2,
+                      children: [
+                        Text.rich(
+                          TextSpan(children: [
+                            const TextSpan(text: 'Encerrar o vínculo com '),
+                            TextSpan(text: student.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                            const TextSpan(
+                                text:
+                                    '? Ele deixa de ver os treinos e a dieta que você prescreveu. O histórico fica guardado.'),
+                          ]),
+                          style: TextStyle(color: c.text),
+                        ),
+                        Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
+                          ChipButton(onPressed: () => setState(() => _confirmEnd = null), child: const Text('Cancelar')),
+                          AppButton.danger(label: 'Encerrar vínculo', onPressed: _busy ? null : () => _endLink(student)),
+                        ]),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// `.mya-icon-btn`: bloco elevado de 48 com linha de 1 px.
+  Widget _iconButton(Widget child, [VoidCallback? onTap]) {
+    final c = context.colors;
+    final box = Container(
+      width: kMinTouch,
+      height: kMinTouch,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: c.surface2,
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: child,
+    );
+    return onTap == null ? box : GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: box);
+  }
+
+  /// `.mya-more`: atalho do plano, agendar avaliação, abas da ficha, Endurance e encerrar vínculo.
+  Widget _moreMenu(RosterStatus s) {
+    final c = context.colors;
+    final student = s.student;
+    final shortcut = s.shortcut;
     PopupMenuItem<VoidCallback> item(String label, VoidCallback action, {Color? color}) => PopupMenuItem(
           value: action,
           child: Text(label, style: TextStyle(color: color ?? c.text)),
         );
     return PopupMenuButton<VoidCallback>(
-      tooltip: 'Mais ações para ${s.student.name}',
+      tooltip: 'Mais ações para ${student.name}',
       color: c.surface,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: c.border),
@@ -998,28 +1160,20 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
       ),
       onSelected: (action) => action(),
       itemBuilder: (_) => [
+        if (shortcut?.kind == ShortcutKind.updatePlan)
+          item(shortcut!.text, () => context.go('/treinos/${student.planId}?editar=true'))
+        else if (shortcut?.kind == ShortcutKind.buildPlan)
+          item(shortcut!.text, () => _openSheet(s, StudentTab.treinos, startCreating: true)),
+        item('Agendar avaliação', () => context.go('/agenda?aluno=${student.studentId}&tipo=avaliacao')),
+        const PopupMenuDivider(),
         for (final (key, label) in _tabs) item(label, () => _openSheet(s, key)),
         item('Endurance', () => _openSheet(s, StudentTab.treinos, endurance: true)),
-        if (whatsapp != null) ...[
+        if (student.linkId != null) ...[
           const PopupMenuDivider(),
-          item('Chamar no WhatsApp', () => openExternal(whatsapp)),
-        ],
-        if (s.student.linkId != null) ...[
-          const PopupMenuDivider(),
-          item('Encerrar vínculo…', () => setState(() => _confirmEnd = s.student.studentId), color: c.dangerText),
+          item('Encerrar vínculo…', () => setState(() => _confirmEnd = student.studentId), color: c.dangerText),
         ],
       ],
-      child: Container(
-        width: kMinTouch,
-        height: kMinTouch,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: c.surface2,
-          border: Border.all(color: c.border),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        child: Text('⋯', style: TextStyle(color: c.text, fontSize: 17.6, height: 1)),
-      ),
+      child: _iconButton(Text('⋯', style: TextStyle(color: c.text, fontSize: 17.6, height: 1))),
     );
   }
 
@@ -1063,6 +1217,11 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
                 ChipButton(
                     onPressed: () => context.go('${_bulkHref('agenda')}&tipo=avaliacao'),
                     child: const Text('Agendar avaliação')),
+                for (final (value, text) in atendimentoModes)
+                  ChipButton(
+                    onPressed: _busy ? null : () => _setAtendimento(_selected.toList(), value),
+                    child: Text('Marcar ${text.toLowerCase()}'),
+                  ),
                 ChipButton(
                   onPressed: () => setState(() {
                     _selected.clear();

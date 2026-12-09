@@ -207,7 +207,7 @@ class _EnduranceRunPageState extends State<EnduranceRunPage> {
     setState(() => _points = points.where((p) => p.t <= _elapsed).toList());
   }
 
-  double? get _typedKm => double.tryParse(_km.text.replaceAll(',', '.'));
+  double? get _typedKm => parseKm(_km.text);
 
   Future<void> _save() async {
     final w = _w!;
@@ -257,7 +257,11 @@ class _EnduranceRunPageState extends State<EnduranceRunPage> {
   String get _gpsText {
     final g = _gps;
     if (g == null) return 'Ligando o GPS…';
-    if (g.error == 1) return 'Sem permissão de localização: libere nas configurações do celular. O cronômetro segue.';
+    if (g.error == 1) {
+      return RunTracker.worksWithScreenOff
+          ? 'Sem permissão de localização: libere nas configurações do celular. O cronômetro segue.'
+          : 'Sem permissão de localização: libere nas configurações do navegador. O cronômetro segue.';
+    }
     if (g.error != null && g.points == 0) return 'Procurando sinal de GPS…';
     if (g.accuracy != null) return 'GPS ±${g.accuracy} m · ${g.points} pontos';
     return 'Procurando sinal de GPS…';
@@ -380,7 +384,11 @@ class _EnduranceRunPageState extends State<EnduranceRunPage> {
             ),
           ),
         ),
-        faint(context, 'Deixe o app aberto e a tela desbloqueada: o GPS para quando a tela apaga.'),
+        faint(
+            context,
+            RunTracker.worksWithScreenOff
+                ? 'Pode bloquear a tela: o GPS segue e uma notificação mostra que o treino está em andamento.'
+                : 'Deixe o app aberto e a tela desbloqueada: no navegador, o GPS para quando a tela apaga.'),
       ],
     );
   }
@@ -526,9 +534,13 @@ class _EnduranceRunPageState extends State<EnduranceRunPage> {
           AppTextField(
             label: 'Distância (km), se souber',
             controller: _km,
+            hint: '0,0',
             decimal: true,
+            monoText: true,
             onChanged: (_) => setState(() {}),
           ),
+        if (_points.length < 2 && _km.text.trim().isNotEmpty && _typedKm == null)
+          faint(context, 'Use só números, por exemplo 5,3.'),
         EndCard(
           title: 'Esforço percebido',
           note: Text.rich(TextSpan(children: [

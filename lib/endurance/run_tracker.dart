@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -16,9 +18,9 @@ typedef GpsStatus = ({int distance, int points, int? accuracy, int? error, doubl
 
 /// `endurance-run.js` no app nativo: GPS em primeiro plano, tela acesa e alerta na troca de
 /// etapa. Os pontos ficam aqui até o fim; a distância é só para a tela — a que vale a API
-/// recalcula a partir dos pontos. Com a tela apagada o GPS para, igual ao navegador.
-// ponytail: só primeiro plano, como o APP na dev; o GPS com a tela apagada (serviço em primeiro
-// plano) é o PR APP #218, ainda fora da dev — portar junto quando entrar.
+/// recalcula a partir dos pontos. Com a tela apagada o GPS segue (`NativeRunTracker` do APP): no
+/// Android pelo serviço em primeiro plano do geolocator (notificação "Treino em andamento"), no
+/// iOS pelo modo de localização em segundo plano. Os dois só pedem a localização "durante o uso".
 class RunTracker {
   RunTracker({
     Stream<GpsFix> Function()? positions,
@@ -33,6 +35,9 @@ class RunTracker {
   static const maxAccuracy = 50.0; // leitura com erro maior que isso (m) é descartada
   static const maxSpeed = 30.0; // salto acima disso (m/s) é ruído do GPS
   static const maxPoints = 50000;
+
+  /// `IRunTracker.WorksWithScreenOff`: no app nativo o GPS segue com a tela bloqueada.
+  static const worksWithScreenOff = true;
 
   final Stream<GpsFix> Function() _positions;
   final Future<void> Function(bool on) _keepAwake;
@@ -156,9 +161,12 @@ class RunTracker {
     if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
       throw const PermissionDeniedException('Sem permissão de localização.');
     }
-    yield* Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.best, distanceFilter: 0),
-    ).map((p) => (
+    // Android 13+: sem esta, o serviço roda igual, só a notificação não aparece.
+    await FlutterLocalNotificationsPlugin()
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.requestNotificationsPermission()
+        .catchError((_) => null);
+    yield* Geolocator.getPositionStream(locationSettings: _settings()).map((p) => (
           timestamp: p.timestamp,
           lat: p.latitude,
           lon: p.longitude,
@@ -167,4 +175,30 @@ class RunTracker {
           accuracy: p.accuracy,
         ));
   }
+
+  /// Toda leitura, sem filtro de distância (a filtragem é a de [onPosition]), e o GPS seguindo com
+  /// a tela bloqueada.
+  static LocationSettings _settings() => switch (defaultTargetPlatform) {
+        TargetPlatform.android => AndroidSettings(
+            accuracy: LocationAccuracy.best,
+            distanceFilter: 0,
+            intervalDuration: const Duration(seconds: 1),
+            foregroundNotificationConfig: const ForegroundNotificationConfig(
+              notificationTitle: 'Treino em andamento',
+              notificationText: 'O GPS segue registrando o percurso.',
+              notificationChannelName: 'Treino em andamento',
+              notificationIcon: AndroidResource(name: 'ic_stat_clutch', defType: 'drawable'),
+              setOngoing: true,
+            ),
+          ),
+        TargetPlatform.iOS => AppleSettings(
+            accuracy: LocationAccuracy.best,
+            distanceFilter: 0,
+            activityType: ActivityType.fitness,
+            pauseLocationUpdatesAutomatically: false,
+            allowBackgroundLocationUpdates: true,
+            showBackgroundLocationIndicator: true,
+          ),
+        _ => const LocationSettings(accuracy: LocationAccuracy.best, distanceFilter: 0),
+      };
 }

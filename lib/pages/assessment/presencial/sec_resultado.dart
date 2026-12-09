@@ -24,11 +24,15 @@ class SecResultado extends StatefulWidget {
     required this.onOpen,
     required this.onAdd,
     required this.onSaveDefault,
+    this.readOnly = false,
   });
   final int photoCount;
   final bool askSaveDefault;
   final ValueChanged<String> onOpen, onAdd;
   final VoidCallback onSaveDefault;
+
+  /// Ver: tudo só leitura, menos o "Abrir" do Revisar seções, que precisa navegar (APP 5f872e0).
+  final bool readOnly;
 
   /// `Alerts()`: o que o profissional precisa ver antes de entregar.
   static List<String> alerts(PresencialSession s) {
@@ -172,10 +176,22 @@ class _SecResultadoState extends State<SecResultado> {
           child: Align(alignment: left ? Alignment.centerLeft : Alignment.centerRight, child: w),
         );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppSpace.x2,
-      children: [
+    final reviewCard = PaCard(children: [
+      const PaH2('Revisar seções', bottom: 0),
+      for (final (i, section) in selected.indexed)
+        review(section, done.contains(section) ? 'feita' : 'pulada',
+            ChipButton(onPressed: () => widget.onOpen(section), child: const Text('Abrir')),
+            first: i == 0),
+      for (final section in missing)
+        review(section, 'fora desta avaliação',
+            IgnorePointer(
+              ignoring: widget.readOnly,
+              child: ChipButton(onPressed: () => widget.onAdd(section), child: const Text('+ Fazer')),
+            ),
+            off: true, first: selected.isEmpty && section == missing.first),
+    ]);
+
+    final children = <Widget>[
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -232,17 +248,7 @@ class _SecResultadoState extends State<SecResultado> {
               ],
             ),
           ]),
-        PaCard(children: [
-          const PaH2('Revisar seções', bottom: 0),
-          for (final (i, section) in selected.indexed)
-            review(section, done.contains(section) ? 'feita' : 'pulada',
-                ChipButton(onPressed: () => widget.onOpen(section), child: const Text('Abrir')),
-                first: i == 0),
-          for (final section in missing)
-            review(section, 'fora desta avaliação',
-                ChipButton(onPressed: () => widget.onAdd(section), child: const Text('+ Fazer')),
-                off: true, first: selected.isEmpty && section == missing.first),
-        ]),
+        reviewCard,
         PaCard(children: [
           const PaH2('Metas até a próxima'),
           Wrap(
@@ -336,6 +342,13 @@ class _SecResultadoState extends State<SecResultado> {
                 )
               : const SizedBox(width: double.infinity),
         ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.x2,
+      children: [
+        for (final w in children)
+          identical(w, reviewCard) ? w : IgnorePointer(ignoring: widget.readOnly, child: w),
       ],
     );
   }

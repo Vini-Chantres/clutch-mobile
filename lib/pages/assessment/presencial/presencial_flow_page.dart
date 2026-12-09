@@ -590,7 +590,8 @@ class _PresencialFlowPageState extends State<PresencialFlowPage> {
                       : const SizedBox(width: double.infinity),
                 ),
                 if (_error != null) ...[AlertBox(_error!), const SizedBox(height: AppSpace.x2)],
-                IgnorePointer(ignoring: _readOnly, child: _section()),
+                // Resultado cuida do próprio só leitura: o "Abrir" do Revisar seções navega no Ver.
+                IgnorePointer(ignoring: _readOnly && _current != 'resultado', child: _section()),
                 // Ver: os comentários seguem abertos (fora do bloco só leitura).
                 if (_readOnly && _current == 'resultado') ...[
                   const SizedBox(height: AppSpace.x2),
@@ -753,6 +754,7 @@ class _PresencialFlowPageState extends State<PresencialFlowPage> {
             onOpen: _go,
             onAdd: _addSection,
             onSaveDefault: _saveDefault,
+            readOnly: _readOnly,
           ),
       };
 

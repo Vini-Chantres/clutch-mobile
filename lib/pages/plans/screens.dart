@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'library_page.dart';
 import 'personal_plans_page.dart';
 import 'plans_page.dart';
+import 'student_activities_page.dart';
 
 /// Telas da F3 desta pasta, pelo padrão da rota (entram no `kScreens` do router).
 final Map<String, Widget Function(GoRouterState state)> plansScreens = {
@@ -15,4 +16,5 @@ final Map<String, Widget Function(GoRouterState state)> plansScreens = {
       LibraryPage(endurance: false, queryStudents: s.uri.queryParametersAll['aluno'] ?? const []),
   '/biblioteca-treinos/endurance': (_) => const LibraryPage(endurance: true),
   '/alunos': (_) => const PersonalPlansPage(),
+  '/atividades': (s) => StudentActivitiesPage(studentId: s.uri.queryParameters['aluno']),
 };

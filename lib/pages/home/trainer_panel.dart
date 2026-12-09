@@ -26,6 +26,9 @@ class TrainerPanel extends StatefulWidget {
 
   static const dueWindow = 14;
 
+  /// Linhas das Últimas atividades no Início (PROMPT 13).
+  static const feedItems = 5;
+
   /// "há 5 min", "há 3 h", "ontem", "há 4 dias".
   static String ago(DateTime when, DateTime now) {
     final elapsed = now.difference(when);
@@ -199,7 +202,7 @@ class _TrainerPanelState extends State<TrainerPanel> {
         gap,
         HomeCard(
           title: 'Últimas atividades',
-          trailing: const LinkChip('Meus alunos', '/alunos'),
+          trailing: const LinkChip('ver todas ›', '/atividades'),
           children: [
             if (t.recentActivity.isEmpty)
               Text(
@@ -208,7 +211,9 @@ class _TrainerPanelState extends State<TrainerPanel> {
                       : 'Nenhum treino concluído pelos alunos nos últimos 14 dias.',
                   style: muted(context))
             else
-              for (final (i, item) in t.recentActivity.indexed) _feedItem(context, item, first: i == 0, now: now),
+              // 5 linhas curtas (PROMPT 13): volume, PSE e exercícios ficam em "ver todas".
+              for (final (i, item) in t.recentActivity.take(TrainerPanel.feedItems).indexed)
+                _feedRow(context, item, first: i == 0, now: now),
           ],
         ),
         if (_buckets.isNotEmpty) ...[
@@ -301,7 +306,8 @@ class _TrainerPanelState extends State<TrainerPanel> {
     );
   }
 
-  Widget _feedItem(BuildContext context, StudentActivity item, {required bool first, required DateTime now}) {
+  /// `.home-feed-row`: aluno · treino, recordes e há quanto tempo, numa linha.
+  Widget _feedRow(BuildContext context, StudentActivity item, {required bool first, required DateTime now}) {
     final c = context.colors;
     return Semantics(
       link: true,
@@ -310,65 +316,30 @@ class _TrainerPanelState extends State<TrainerPanel> {
         onTap: () => context.go('/alunos/${item.studentId}/historico'),
         child: Container(
           constraints: const BoxConstraints(minHeight: kMinTouch),
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.x1),
           decoration: BoxDecoration(border: first ? null : Border(top: BorderSide(color: c.border))),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
+            spacing: AppSpace.x2,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Expanded(child: Text(item.studentName, style: TextStyle(fontWeight: FontWeight.w700, color: c.text))),
-                  const SizedBox(width: AppSpace.x1),
-                  Text(TrainerPanel.ago(item.endedAt, now), style: mono(context, size: 12, color: c.textMuted)),
-                ],
+              Expanded(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: item.studentName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    TextSpan(text: ' · ${item.routineName}'),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: c.text),
+                ),
               ),
-              const SizedBox(height: 4),
-              Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: '${item.routineName} · '),
-                  monoSpan(context, '${item.exercises}', color: c.textMuted),
-                  TextSpan(text: item.exercises == 1 ? ' exercício · ' : ' exercícios · '),
-                  monoSpan(context, '${item.sets}', color: c.textMuted),
-                  TextSpan(text: item.sets == 1 ? ' série' : ' séries'),
-                ]),
-                style: muted(context),
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: AppSpace.x2,
-                runSpacing: 4,
-                children: [
-                  if (item.volume > 0)
-                    Text.rich(TextSpan(children: [
-                      monoSpan(context, fmtNum(item.volume, decimals: 0, group: true), weight: FontWeight.w700),
-                      unitSpan(context, 'kg', 14),
-                      TextSpan(text: ' volume', style: muted(context, 12.8)),
-                    ])),
-                  if (item.perceivedEffort != null)
-                    Text.rich(TextSpan(children: [
-                      TextSpan(text: 'PSE ', style: muted(context, 12.8)),
-                      monoSpan(context, '${item.perceivedEffort}', weight: FontWeight.w700),
-                    ])),
-                  if (item.records.isNotEmpty)
-                    Text.rich(
-                      TextSpan(children: [
-                        monoSpan(context, '${item.records.length}', color: c.accent, weight: FontWeight.w700),
-                        TextSpan(text: item.records.length == 1 ? ' recorde' : ' recordes'),
-                      ]),
-                      style: TextStyle(color: c.accent, fontWeight: FontWeight.w700),
-                    ),
-                ],
-              ),
-              if (item.records.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(item.records.join(' · '), style: muted(context, 12.8)),
-              ],
-              if ((item.observation ?? '').trim().isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text('“${item.observation}”', style: muted(context, 12.8).copyWith(fontStyle: FontStyle.italic)),
-              ],
+              if (item.records.isNotEmpty)
+                Text.rich(
+                  TextSpan(children: [
+                    monoSpan(context, '${item.records.length}', color: c.accent, weight: FontWeight.w700),
+                    TextSpan(text: item.records.length == 1 ? ' recorde' : ' recordes'),
+                  ]),
+                  style: TextStyle(color: c.accent, fontWeight: FontWeight.w700, fontSize: 12.8),
+                ),
+              Text(TrainerPanel.ago(item.endedAt, now), style: mono(context, size: 12, color: c.textMuted)),
             ],
           ),
         ),

@@ -9,6 +9,7 @@ import '../../app/format.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/motion.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/atendimento_picker.dart';
 import '../../widgets/birth_data_fields.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/confirmation.dart';
@@ -345,20 +346,23 @@ class AssistedRegistrationList extends StatelessWidget {
 }
 
 /// Abre o `AssistedStudentRegistrationModal`. Devolve a mensagem da API ao criar.
-Future<String?> showAssistedRegistration(BuildContext context, LinksApi api) => showGeneralDialog<String>(
+/// [showAtendimento]: só o personal marca presencial/online/híbrido (PROMPT 13).
+Future<String?> showAssistedRegistration(BuildContext context, LinksApi api, {bool showAtendimento = false}) =>
+    showGeneralDialog<String>(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Cancelar',
       barrierColor: context.colors.bg,
       transitionDuration: AppMotion.of(context, AppMotion.base),
-      pageBuilder: (_, _, _) => _AssistedModal(api),
+      pageBuilder: (_, _, _) => _AssistedModal(api, showAtendimento: showAtendimento),
       transitionBuilder: (context, animation, _, child) =>
           FadeTransition(opacity: CurvedAnimation(parent: animation, curve: AppMotion.standard), child: child),
     );
 
 class _AssistedModal extends StatefulWidget {
-  const _AssistedModal(this.api);
+  const _AssistedModal(this.api, {this.showAtendimento = false});
   final LinksApi api;
+  final bool showAtendimento;
 
   @override
   State<_AssistedModal> createState() => _AssistedModalState();
@@ -371,7 +375,7 @@ class _AssistedModalState extends State<_AssistedModal> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   DateTime? _birth;
-  String? _sex, _error;
+  String? _sex, _error, _atendimento;
   bool _submitting = false;
   Map<String, String?> _errors = const {};
 
@@ -432,6 +436,7 @@ class _AssistedModalState extends State<_AssistedModal> {
       whatsapp: _whatsapp.text,
       dateOfBirth: _birth,
       biologicalSex: _sex,
+      atendimento: widget.showAtendimento ? _atendimento : null,
     );
     if (!mounted) return;
     setState(() => _submitting = false);
@@ -485,6 +490,14 @@ class _AssistedModalState extends State<_AssistedModal> {
                         onSexChanged: (s) => setState(() => _sex = s),
                         disabled: _submitting,
                       ),
+                      if (widget.showAtendimento) ...[
+                        gap,
+                        AtendimentoPicker(
+                          value: _atendimento,
+                          onChanged: (v) => setState(() => _atendimento = v),
+                          disabled: _submitting,
+                        ),
+                      ],
                       gap,
                       AppTextField(
                           label: 'E-mail',

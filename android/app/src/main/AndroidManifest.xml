@@ -5,9 +5,14 @@
          de reiniciar e horário exato ("Alarmes e lembretes", pedido no primeiro descanso). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
-    <!-- Treino de endurance no app (EnduranceRun): GPS só com o app aberto, como no navegador. -->
+    <!-- GPS do treino de endurance feito no app: só "durante o uso". Com a tela apagada, segue pelo
+         serviço em primeiro plano do geolocator, que começa com o app na tela; por isso não pede
+         ACCESS_BACKGROUND_LOCATION (igual ao APP). -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
     <application
         android:label="clutch"
         android:name="${applicationName}"

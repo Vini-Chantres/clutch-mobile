@@ -34,6 +34,10 @@ import '../pages/requests/screens.dart';
 import '../pages/schedule/screens.dart';
 import '../pages/legal/legal_block.dart';
 import '../pages/system_pages.dart';
+import '../pages/admin/catalog/screens.dart';
+import '../pages/admin/commerce/screens.dart';
+import '../pages/admin/system/screens.dart';
+import '../pages/admin/users/screens.dart';
 import 'route_table.dart';
 
 /// Página de cada padrão de rota (`/alunos/:studentId/treinos` → Treinos do aluno).
@@ -80,6 +84,10 @@ final Map<String, Widget Function(GoRouterState state)> kScreens = {
   ...aiPlanScreens,
   ...billingScreens,
   ...financeScreens,
+  ...adminUsersScreens,
+  ...adminCatalogScreens,
+  ...adminCommerceScreens,
+  ...adminSystemScreens,
 };
 
 /// Guarda de rota do `Routes.razor` + `RedirectToLogin`:

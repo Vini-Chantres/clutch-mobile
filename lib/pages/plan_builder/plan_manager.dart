@@ -94,6 +94,8 @@ class PlanManagerState extends State<PlanManager> {
   List<WorkoutPlanSummary>? _plans;
   bool _showArchived = false, _building = false, _saving = false, _loading = false, _replicating = false;
   String? _cloningPlanId, _replicatingPlanId, _replicationTargetId, _error, _info;
+  // PROMPT 13: o ⋯ do card aberto (Abrir, Clonar, Replicar, Editar, Arquivar e as ações da tela).
+  String? _menuPlanId;
   (String planId, String studentName)? _replicated;
   WorkoutPlan? _editingPlan;
   List<MuscleSetSummary> _baselineMuscleSummary = const [];
@@ -638,7 +640,15 @@ class PlanManagerState extends State<PlanManager> {
         Row(children: [
           Expanded(
             child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-              TextHighlight(text: p.name, query: widget.highlight, style: titleStyle),
+              // PROMPT 13: o nome abre o treino.
+              Semantics(
+                link: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => context.go('/treinos/${p.id}'),
+                  child: TextHighlight(text: p.name, query: widget.highlight, style: titleStyle),
+                ),
+              ),
               if (p.generatedByAi) const AiBadge(),
             ]),
           ),
@@ -654,24 +664,93 @@ class PlanManagerState extends State<PlanManager> {
               ? const Padding(padding: EdgeInsets.only(top: AppSpace.x2), child: Skeleton(lines: 3))
               : _planDetail(plan),
         const SizedBox(height: AppSpace.x2),
-        Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
+        Row(children: [
           if (_canTrain && p.firstRoutineId != null)
             ChipButton(onPressed: () => context.go('/treinar/${p.firstRoutineId}'), child: const Text('Iniciar treino')),
-          ChipButton(onPressed: () => context.go('/treinos/${p.id}'), child: const Text('Abrir')),
-          if (!widget.readOnly) ...[
-            ChipButton(
-              onPressed: _cloningPlanId != null ? null : () => _clonePlan(p.id),
-              child: Text(_cloningPlanId == p.id ? 'Clonando...' : 'Clonar'),
+          const Spacer(),
+          if (!widget.readOnly || widget.cardActions != null)
+            Semantics(
+              button: true,
+              expanded: _menuPlanId == p.id,
+              label: 'Mais ações para ${p.name}',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _menuPlanId = _menuPlanId == p.id ? null : p.id),
+                child: Container(
+                  width: kMinTouch,
+                  height: kMinTouch,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.surface2,
+                    border: Border.all(color: c.border),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  child: ExcludeSemantics(child: Text('⋯', style: TextStyle(color: c.text, fontSize: 17.6, height: 1))),
+                ),
+              ),
             ),
-            if (_availableTargets.isNotEmpty)
-              ChipButton(onPressed: _cloningPlanId != null ? null : () => _startReplication(p.id), child: const Text('Replicar')),
-            if (!p.isReadOnly) ...[
-              ChipButton(onPressed: () => _startEdit(p.id), child: const Text('Editar')),
-              ChipButton(onPressed: () => _deactivate(p.id), child: const Text('Arquivar')),
-            ],
-          ],
-          if (widget.cardActions != null) widget.cardActions!(p),
         ]),
+        if (_menuPlanId == p.id) _planMenu(p),
+
+      ]),
+    );
+  }
+
+  /// `.mya-menu.plan-card-menu`: aberto embaixo do ⋯, no fluxo do card (o "Mover" da biblioteca
+  /// abre a lista de pastas aqui dentro).
+  Widget _planMenu(WorkoutPlanSummary p) {
+    final c = context.colors;
+    Widget item(String label, VoidCallback? onTap) => Semantics(
+          button: true,
+          enabled: onTap != null,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: kMinTouch),
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.x2),
+              child: Text(label, style: TextStyle(color: onTap == null ? c.textFaint : c.text)),
+            ),
+          ),
+        );
+    void close() => setState(() => _menuPlanId = null);
+    final cloning = _cloningPlanId != null;
+    return Container(
+      margin: const EdgeInsets.only(top: AppSpace.x1),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.x1),
+      decoration: BoxDecoration(
+        color: c.surface,
+        border: Border.all(color: c.border),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        item('Abrir', () => context.go('/treinos/${p.id}')),
+        if (!widget.readOnly) ...[
+          item(_cloningPlanId == p.id ? 'Clonando...' : 'Clonar', cloning ? null : () {
+            close();
+            _clonePlan(p.id);
+          }),
+          if (_availableTargets.isNotEmpty)
+            item('Replicar', cloning ? null : () {
+              close();
+              _startReplication(p.id);
+            }),
+          if (!p.isReadOnly) ...[
+            item('Editar', () {
+              close();
+              _startEdit(p.id);
+            }),
+            item('Arquivar', () {
+              close();
+              _deactivate(p.id);
+            }),
+          ],
+        ],
+        if (widget.cardActions != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.x2),
+            child: Align(alignment: Alignment.centerLeft, child: widget.cardActions!(p)),
+          ),
       ]),
     );
   }

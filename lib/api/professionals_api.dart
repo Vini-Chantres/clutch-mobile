@@ -163,7 +163,7 @@ String catalogQuery({
 }
 
 /// `ProfessionalsApi` (catálogo) + `ProfessionalReviewsApi` (lado do cliente). O perfil
-/// profissional (`api/professionals/me`) é da tela de Perfil; a moderação é do admin (F9).
+/// profissional (`api/professionals/me`) é da tela de Perfil; a moderação (admin) fica no fim.
 class ProfessionalsApi {
   const ProfessionalsApi(this._api);
   final ApiClient _api;
@@ -205,4 +205,45 @@ class ProfessionalsApi {
 
   Future<ApiResult<bool>> deleteReview(String id) => _api.callNoContent('DELETE', 'api/professional-reviews/$id',
       fallbackError: 'Não foi possível excluir sua avaliação.');
+
+  // ── Moderação (admin) ──
+
+  Future<ApiResult<ProfessionalReviewModerationPage>> listForModeration(int page) => _api.call(
+      'GET', 'api/professional-reviews/admin?page=${page < 1 ? 1 : page}',
+      parse: (d) => ProfessionalReviewModerationPage.fromJson(d as Map<String, dynamic>),
+      fallbackError: 'Não foi possível carregar a fila de moderação.');
+
+  Future<ApiResult<bool>> hideComment(String id, int expectedVersion) => _api.callNoContent(
+      'POST', 'api/professional-reviews/$id/hide-comment',
+      body: {'expectedVersion': expectedVersion}, fallbackError: 'Não foi possível ocultar o comentário.');
+}
+
+/// `ProfessionalReviewModerationItem`: comentário na fila do admin.
+class ProfessionalReviewModerationItem {
+  ProfessionalReviewModerationItem.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        professionalName = j['professionalName'] as String? ?? '',
+        reviewerName = j['reviewerName'] as String? ?? '',
+        rating = (j['rating'] as num).toInt(),
+        comment = j['comment'] as String? ?? '',
+        version = (j['version'] as num).toInt(),
+        createdAt = parseInstant(j['createdAt']);
+
+  final String id, professionalName, reviewerName, comment;
+  final int rating, version;
+  final DateTime createdAt;
+}
+
+class ProfessionalReviewModerationPage {
+  ProfessionalReviewModerationPage.fromJson(Map<String, dynamic> j)
+      : items = [
+          for (final i in (j['items'] as List? ?? const []))
+            ProfessionalReviewModerationItem.fromJson(i as Map<String, dynamic>)
+        ],
+        page = (j['page'] as num?)?.toInt() ?? 1,
+        pageSize = (j['pageSize'] as num?)?.toInt() ?? 20,
+        total = (j['total'] as num?)?.toInt() ?? 0;
+
+  final List<ProfessionalReviewModerationItem> items;
+  final int page, pageSize, total;
 }

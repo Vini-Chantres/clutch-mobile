@@ -2,6 +2,7 @@ import '../app/format.dart';
 import '../auth/models.dart';
 import 'api_client.dart';
 import 'api_result.dart';
+import 'dashboard_api.dart' show StudentActivity;
 
 typedef LinksJson = Map<String, dynamic>;
 
@@ -136,9 +137,20 @@ class LinksApi {
       _get('api/trainer-student-links', _list(CareLink.fromJson));
   Future<ApiResult<MyProfessional>> myTrainer() =>
       _get('api/trainer-student-links/meu-personal', (d) => MyProfessional.fromJson(d as LinksJson));
-  Future<ApiResult<InvitationDispatch>> inviteTrainerStudent(String email, {String? targetName}) =>
+  Future<ApiResult<InvitationDispatch>> inviteTrainerStudent(String email, {String? targetName, String? atendimento}) =>
       _post('api/trainer-student-links', (d) => InvitationDispatch.fromJson(d as LinksJson),
-          {'targetEmail': email, 'targetName': ?targetName});
+          {'targetEmail': email, 'targetName': ?targetName, 'atendimento': ?atendimento});
+
+  /// `SetAtendimentoAsync`: presencial/online/híbrido (nulo limpa) para um ou vários alunos;
+  /// devolve quantos mudaram.
+  Future<ApiResult<int>> setAtendimento(List<String> studentIds, String? atendimento) => _api.call(
+      'PUT', 'api/trainer/students/atendimento',
+      body: {'studentIds': studentIds, 'atendimento': atendimento}, parse: (d) => (d as LinksJson)['updated'] as int);
+
+  /// `ListStudentActivitiesAsync`: treinos concluídos dos alunos nos últimos 30 dias.
+  Future<ApiResult<List<StudentActivity>>> listStudentActivities({String? studentId}) => _get(
+      studentId == null ? 'api/trainer/activities' : 'api/trainer/activities?studentId=$studentId',
+      _list(StudentActivity.fromJson));
 
   /// `SendStudentMessageAsync`: sino e e-mail para vários alunos; devolve quantos receberam.
   Future<ApiResult<int>> sendStudentMessage(List<String> studentIds, String text) => _post(
@@ -176,6 +188,7 @@ class LinksApi {
     required String whatsapp,
     DateTime? dateOfBirth,
     String? biologicalSex,
+    String? atendimento,
   }) =>
       _post('api/invitations/students', (d) => (d as LinksJson)['message'] as String, {
         'email': email,
@@ -185,6 +198,7 @@ class LinksApi {
         'whatsapp': whatsapp,
         'dateOfBirth': dateOfBirth == null ? null : formatDateOnly(dateOfBirth),
         'biologicalSex': biologicalSex,
+        'atendimento': atendimento,
       });
   Future<ApiResult<List<AssistedRegistration>>> listAssistedRegistrations() =>
       _get('api/invitations/students', _list(AssistedRegistration.fromJson));

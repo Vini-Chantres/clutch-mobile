@@ -1274,8 +1274,20 @@ class _TrainPageState extends State<TrainPage> {
         padding: const EdgeInsets.only(top: 4),
         child: Row(
           children: [
-            for (final f in fields) ...[SizedBox(width: 128, child: f), const SizedBox(width: AppSpace.x1)],
-            const Spacer(),
+            // Até 128 cada, encolhendo quando não cabe: com 128 fixos + lixeira a linha
+            // estourava 6,6 px num celular de 411 px (emulador, 10/12).
+            Expanded(
+              child: Row(
+                children: [
+                  for (final f in fields) ...[
+                    Flexible(
+                      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 128), child: f),
+                    ),
+                    const SizedBox(width: AppSpace.x1),
+                  ],
+                ],
+              ),
+            ),
             Semantics(
               button: true,
               label: 'Excluir série',

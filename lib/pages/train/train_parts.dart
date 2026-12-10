@@ -150,40 +150,44 @@ class _SetInputState extends State<SetInput> {
       label: widget.label,
       child: SizedBox(
         height: widget.height,
-        child: TextField(
-          controller: _text,
-          focusNode: _focus,
-          enabled: widget.enabled,
-          textAlign: TextAlign.center,
-          textAlignVertical: TextAlignVertical.center,
-          keyboardType: TextInputType.numberWithOptions(decimal: widget.decimal),
-          onSubmitted: (_) => _commit(),
-          style: mono(context, size: widget.fontSize),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: widget.hint,
-            hintStyle: mono(context, size: widget.fontSize, color: c.textFaint),
-            filled: widget.filled,
-            fillColor: c.surface2,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-            border: widget.filled
-                ? OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(color: c.border),
-                  )
-                : InputBorder.none,
-            enabledBorder: widget.filled
-                ? OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(color: c.border),
-                  )
-                : InputBorder.none,
-            focusedBorder: widget.filled
-                ? OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    borderSide: BorderSide(color: c.focusRing),
-                  )
-                : InputBorder.none,
+        // Center: o campo de uma linha fica no meio dos 48; preso à altura, ia para o topo
+        // (visto no emulador, 10/12).
+        child: Center(
+          child: TextField(
+            controller: _text,
+            focusNode: _focus,
+            enabled: widget.enabled,
+            textAlign: TextAlign.center,
+            textAlignVertical: TextAlignVertical.center,
+            keyboardType: TextInputType.numberWithOptions(decimal: widget.decimal),
+            onSubmitted: (_) => _commit(),
+            style: mono(context, size: widget.fontSize),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: widget.hint,
+              hintStyle: mono(context, size: widget.fontSize, color: c.textFaint),
+              filled: widget.filled,
+              fillColor: c.surface2,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              border: widget.filled
+                  ? OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: BorderSide(color: c.border),
+                    )
+                  : InputBorder.none,
+              enabledBorder: widget.filled
+                  ? OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: BorderSide(color: c.border),
+                    )
+                  : InputBorder.none,
+              focusedBorder: widget.filled
+                  ? OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      borderSide: BorderSide(color: c.focusRing),
+                    )
+                  : InputBorder.none,
+            ),
           ),
         ),
       ),

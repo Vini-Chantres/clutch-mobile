@@ -89,7 +89,7 @@ Páginas: `/login`, `/register`, `/esqueci-minha-senha`, `/reset-password`, `/ve
 `/termos`, `/privacidade`.
 **Testes:** o refresh concorrente faz uma única chamada; 401 sem refresh limpa a sessão; o envelope e as
 mensagens de erro saem iguais ao `ApiCall`.
-**Feito** (PR da F1). Fica para a F10: abrir no app os links dos e-mails (`/reset-password?token=`,
+**Feito** (PR da F1). Na F10: abrir no app os links dos e-mails (`/reset-password?token=`,
 `/verify-email#code=`, `/c/{Code}`), que exigem App Links/Universal Links no domínio. Até lá, esses links
 abrem o site, e no app o código é digitado.
 
@@ -170,6 +170,18 @@ Corrigidos dois erros de leitura anteriores: `Food.synonyms` (a API manda lista)
 ### F10 — Lojas e CI
 Build Android assinado, build iOS (precisa de Mac e conta Apple), workflow no runner próprio.
 Actions hospedadas pelo GitHub não estão disponíveis na conta.
+
+**Feito no código** (branch `feat/f10-lojas`; passo a passo em `docs/LOJAS.md`):
+- Release Android assina com a chave de upload de `android/key.properties` (sem ele, chave de debug).
+- `.github/workflows/mobile.yml`: analyze + testes no PR para `dev`; `.aab` assinado no push em `main`/manual,
+  pelo `RUNNER_LABELS` como no APP. Fica faltando: registrar o runner e criar os secrets `ANDROID_UPLOAD_*`.
+- App Links/Universal Links para `/reset-password`, `/verify-email`, `/c/{código}`, `/assinatura/retorno`,
+  `/planos` e `/endurance/conexoes` (volta do Garmin), em `clutch.app.br` e `hml.clutch.app.br`. Conferido no
+  emulador com o link `/c/…` abrindo o cadastro. Só valem depois do `assetlinks.json` e do
+  `apple-app-site-association` no site (APP), que dependem da chave do Play Console e do Team ID da Apple.
+- Ícone, nome "CLUTCH" e tela de abertura iguais aos do MAUI (fundo `#3A332E`), gerados de
+  `tool/gen_brand_png.py`; antes era o padrão do Flutter.
+- iOS: `Runner.entitlements` com Associated Domains; o build continua dependendo de Mac e conta Apple.
 
 ## Decisões em aberto (do usuário)
 

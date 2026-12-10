@@ -14,7 +14,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
     <application
-        android:label="clutch"
+        android:label="CLUTCH"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -37,6 +37,22 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- App Links: os links dos e-mails, a volta do pagamento e a do Garmin abrem no app.
+                 Só valem com o assetlinks.json publicado em cada domínio (docs/LOJAS.md). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="clutch.app.br"/>
+                <data android:host="hml.clutch.app.br"/>
+                <data android:path="/reset-password"/>
+                <data android:path="/verify-email"/>
+                <data android:pathPrefix="/c/"/>
+                <data android:path="/assinatura/retorno"/>
+                <data android:path="/planos"/>
+                <data android:path="/endurance/conexoes"/>
             </intent-filter>
         </activity>
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

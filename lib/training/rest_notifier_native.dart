@@ -115,8 +115,12 @@ class NativeRestNotifier with WidgetsBindingObserver implements RestNotifier {
     try {
       final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       if (android != null) {
-        await android.requestNotificationsPermission();
-        if (await android.canScheduleExactNotifications() != true) await android.requestExactAlarmsPermission();
+        // Recusou a notificação: não há aviso para ser exato, então não abre "Alarmes e
+        // lembretes" (a tela do sistema aparecia logo depois do "Não permitir").
+        final allowed = await android.requestNotificationsPermission();
+        if (allowed == true && await android.canScheduleExactNotifications() != true) {
+          await android.requestExactAlarmsPermission();
+        }
       }
       await _plugin
           .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()

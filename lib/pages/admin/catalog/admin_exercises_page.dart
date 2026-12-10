@@ -22,6 +22,7 @@ import '../../links/link_widgets.dart' show MutedText, SectionTitle;
 import '../../plan_builder/builder_parts.dart' show ExerciseThumb;
 import '../../system_pages.dart';
 import 'catalog_picker.dart';
+import '../../../training/text_key.dart';
 
 /// `Exercises.razor` (`/admin/exercises`): catálogo de exercícios do admin. Filtro e paginação
 /// sobre a lista já carregada (o catálogo cabe numa resposta), formulário com imagem e vídeo, e a
@@ -168,7 +169,8 @@ class _AdminExercisesPageState extends State<AdminExercisesPage> {
               (_filtroAparelho.isEmpty || e.apparatus == _filtroAparelho) &&
               (_filtroVideo.isEmpty || e.hasOfficialVideo) &&
               // Todos os termos, em qualquer ordem: "halter peito" acha o mesmo que "peito halter".
-              termos.every((t) => e.textoDeBusca.contains(t)),
+              // E perdoa erro de digitação ("agachamnto"), como no seletor do treino.
+              (termos.isEmpty || TextKey.fuzzyRank(e.textoDeBusca, _busca.text) != null),
         )
         .toList();
   }

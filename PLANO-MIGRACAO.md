@@ -198,5 +198,7 @@ Actions hospedadas pelo GitHub não estão disponíveis na conta.
    - `b2fb4ec` Meus alunos compacto com atendimento, Início com 5 atividades, página `/atividades`, ⋯ nos planos
      (prompt 13): portado na F9 (APP `6f95c50`, 09/12).
    - `5f872e0` "Abrir" do Revisar seções na presencial já feita: portado na F9.
+   - `391245e` busca de exercício que perdoa erro de digitação (`TextKey.FuzzyRank`) e `ff28ee5` trocar exercício
+     com uma rolagem só (até 90% da altura): portados em 10/12 (APP `3a6057f`).
    - `30c273f` + `646dfb9` GPS com a tela apagada (serviço em primeiro plano no Android, modo de fundo no iOS) e
      distância com vírgula: portado na F9; o GPS em segundo plano só foi testado com mocks.

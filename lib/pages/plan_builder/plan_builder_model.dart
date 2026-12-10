@@ -4,6 +4,7 @@ import '../../training/plan_editing.dart';
 import '../../training/student_routine_card.dart';
 import '../../training/training_methods.dart';
 import '../../training/training_models.dart';
+import '../../training/text_key.dart';
 
 // Estado e regras do `PlanBuilder.razor`, sem tela: a tela só desenha este modelo e chama
 // `setState` depois de cada ação. Assim o comportamento do montador é testado direto.
@@ -793,10 +794,10 @@ class PlanBuilderModel {
   static bool _eq(String? a, String filter) => filter.isEmpty || (a ?? '').toLowerCase() == filter.toLowerCase();
 
   List<Exercise> get filteredCatalog {
-    final query = catalogSearch.trim().isEmpty ? null : Exercise.normalizarBusca(catalogSearch.trim());
+    final search = catalogSearch.trim().isEmpty ? null : catalogSearch;
     return [
       for (final x in catalog)
-        if ((query == null || x.textoDeBusca.contains(query)) &&
+        if ((search == null || TextKey.fuzzyRank(x.textoDeBusca, search) != null) &&
             _eq(x.equipment, catalogEquipment) &&
             _eq(x.muscleGroup, catalogMuscle) &&
             _eq(x.apparatus, catalogApparatus) &&

@@ -69,9 +69,15 @@ class ExercisePicker extends StatefulWidget {
   }
 
   static List<Exercise> filtered(List<Exercise> catalog, String filter) {
-    final term = _fold(filter);
-    if (term.isEmpty) return catalog;
-    return catalog.where((e) => _fold(e.name).contains(term) || _fold(e.muscleGroup).contains(term)).toList();
+    // Sem acento e com erro de digitação ("agachamnto"); o exato vem antes do aproximado.
+    if (filter.trim().isEmpty) return catalog;
+    final ranked = [
+      for (final (i, e) in catalog.indexed)
+        if (TextKey.fuzzyRank('${e.name} ${e.muscleGroup ?? ''}', filter) case final rank?) (e: e, rank: rank, i: i),
+    ];
+    // Estável como o OrderBy: no empate, a ordem do catálogo.
+    ranked.sort((a, b) => a.rank != b.rank ? a.rank.compareTo(b.rank) : a.i.compareTo(b.i));
+    return [for (final x in ranked) x.e];
   }
 
   /// As seções na ordem da tela (regra do `Sections` do APP).
@@ -126,8 +132,8 @@ class _ExercisePickerState extends State<ExercisePicker> {
     final height = MediaQuery.sizeOf(context).height;
 
     return ConstrainedBox(
-      // `.picker-card`: até 80% da altura (ou 640), a lista rola no meio.
-      constraints: BoxConstraints(maxHeight: math.min(height * 0.8, 640)),
+      // `.picker-card`: até 90% da altura (ou 704, APP `ff28ee5`); as seções rolam juntas numa lista só.
+      constraints: BoxConstraints(maxHeight: math.min(height * 0.9, 704)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -19,7 +19,7 @@ http.Response _ok(Object? data) =>
     http.Response.bytes(utf8.encode(jsonEncode({'data': data})), 200, headers: {'content-type': 'application/json'});
 
 /// API falsa com os painéis preenchidos; [role] decide qual vem no `/api/dashboard`.
-MockClient _api(String role) {
+MockClient _api(String role, {Map<String, dynamic>? endurance}) {
   final now = DateTime.now();
   String day(int offset) => DateTime(now.year, now.month, now.day + offset).toIso8601String().substring(0, 10);
   final instant = now.add(const Duration(hours: 1)).toUtc().toIso8601String();
@@ -27,6 +27,7 @@ MockClient _api(String role) {
   return MockClient((req) async => switch (req.url.path) {
         '/api/dashboard' => _ok({
             'role': role,
+            'nextEndurance': ?endurance,
             if (role == 'student')
               'student': {
                 'week': [for (var i = 0; i < 7; i++) {'date': day(i - 3), 'trained': i.isEven}],
@@ -118,14 +119,14 @@ MockClient _api(String role) {
       });
 }
 
-Future<void> _pumpHome(WidgetTester tester, String role) async {
+Future<void> _pumpHome(WidgetTester tester, String role, {Map<String, dynamic>? endurance}) async {
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final base = Uri.parse('http://api.test/');
-  final mock = _api(role);
+  final mock = _api(role, endurance: endurance);
   final store = MemorySessionStore()
     ..stored = StoredSession('A', 'R', AuthUser(id: '1', email: 'a@a', username: 'Maria Souza', role: role));
   final auth = AuthState(store);
@@ -178,6 +179,35 @@ void main() {
       expect(find.text('Sem registrar refeição há 4 dias'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Evolução de peso dos pacientes'), 300, scrollable: find.byType(Scrollable).first);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('endurance de hoje aparece para qualquer papel, com a posição no dia', (tester) async {
+      await _pumpHome(tester, 'manager', endurance: {
+        'id': 'e1', 'name': 'Rodagem leve', 'sport': 'run', 'variant': 'road', 'plannedStartTime': '06:30:00',
+        'estimatedDurationSeconds': 2700, 'estimatedDistanceMeters': 8000, 'position': 2, 'totalToday': 3,
+        'hasStructure': true,
+      });
+      expect(find.text('Rodagem leve'), findsOneWidget);
+      expect(find.text('ENDURANCE DE HOJE · CORRIDA · 06:30 · 2 DE 3'), findsOneWidget);
+      expect(find.text('Iniciar no app'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('treino livre único: sem contagem e sem iniciar no app', (tester) async {
+      await _pumpHome(tester, 'student', endurance: {
+        'id': 'e1', 'name': 'Pedal livre', 'sport': 'ride', 'variant': 'road', 'plannedStartTime': null,
+        'estimatedDurationSeconds': 3600, 'estimatedDistanceMeters': null, 'position': 1, 'totalToday': 1,
+        'hasStructure': false,
+      });
+      expect(find.text('ENDURANCE DE HOJE · BIKE'), findsOneWidget);
+      expect(find.text('Iniciar no app'), findsNothing);
+      expect(find.text('Ver no calendário'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('sem endurance pendente, sem card', (tester) async {
+      await _pumpHome(tester, 'student');
+      expect(find.text('Ver no calendário'), findsNothing);
     });
 
     testWidgets('gestor vê a capa da marca', (tester) async {

@@ -172,6 +172,9 @@ class _MainShellState extends State<MainShell> {
                 height: 56,
                 child: Row(
                   children: [
+                    const SizedBox(width: AppSpace.x2),
+                    // Menu à esquerda (pedido de 11/12/2026); o sino fica sozinho à direita.
+                    _MenuToggler(open: _menuOpen, onTap: () => setState(() => _menuOpen = !_menuOpen)),
                     const SizedBox(width: AppSpace.x1),
                     // O símbolo é o botão de abrir/fechar, como no APP; a palavra vai para o início.
                     _BrandToggle(open: _menuOpen, onTap: () => setState(() => _menuOpen = !_menuOpen)),
@@ -188,9 +191,7 @@ class _MainShellState extends State<MainShell> {
                       ),
                     ),
                     const Spacer(),
-                    // `.app-toolbar` no celular: o sino fica fixo à esquerda do menu.
-                    if (auth.isAuthenticated) ...[const NotificationBell(), const SizedBox(width: AppSpace.x1)],
-                    _MenuToggler(open: _menuOpen, onTap: () => setState(() => _menuOpen = !_menuOpen)),
+                    if (auth.isAuthenticated) const NotificationBell(),
                     const SizedBox(width: AppSpace.x2),
                   ],
                 ),

@@ -236,6 +236,21 @@ void main() {
       expect(auth.isAuthenticated, isFalse);
     });
 
+    for (final (caso, resposta) in [
+      ('sem sinal', () async => throw http.ClientException('offline')),
+      ('API fora', () async => http.Response('', 503)),
+      ('limite de taxa', () async => _json({'error': 'Muitas tentativas.'}, 429)),
+    ]) {
+      test('refresh com falha passageira ($caso) mantém a sessão', () async {
+        final auth = await _loggedAs(Roles.student);
+        final mock = MockClient((req) async => req.url.path == '/api/auth/refresh' ? resposta() : http.Response('', 401));
+        final r = await (await client(auth, mock)).call('GET', 'api/x', parse: (d) => d);
+        expect(r.isSuccess, isFalse);
+        expect(auth.isAuthenticated, isTrue);
+        expect(auth.refreshToken, 'R1');
+      });
+    }
+
     test('envelope: 204 é sucesso, erro lê { error }, 500 sem corpo usa o texto padrão', () async {
       final auth = await _loggedAs(Roles.student);
       final mock = MockClient((req) async => switch (req.url.path) {

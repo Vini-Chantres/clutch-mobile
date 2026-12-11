@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../api/endurance_api.dart';
+import '../../auth/auth_state.dart';
 import '../../app/format.dart';
 import '../../endurance/endurance_format.dart';
 import '../../endurance/endurance_logic.dart';
@@ -215,10 +216,10 @@ class _EnduranceActivityPageState extends State<EnduranceActivityPage> {
     return [
       Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 4, children: [
         TextButton.icon(
-          onPressed: () => context.go('/endurance/atividades'),
+          onPressed: () => context.go(backHref(a, context.read<AuthState>().currentUser?.role)),
           style: TextButton.styleFrom(foregroundColor: c.textMuted, padding: EdgeInsets.zero, minimumSize: const Size(kMinTouch, kMinTouch)),
           icon: AppIcon('page-left', size: 20, color: c.textMuted),
-          label: const Text('Atividades'),
+          label: Text(a.isOwner ? 'Atividades' : 'Histórico do aluno'),
         ),
         Text.rich(
           TextSpan(children: [
@@ -237,6 +238,7 @@ class _EnduranceActivityPageState extends State<EnduranceActivityPage> {
         ('Potência NP', bigValue(context, (value: a.normalizedPower?.toString() ?? '—', unit: a.normalizedPower == null ? '' : 'W'))),
         ('Carga', bigValue(context, (value: s.load == null ? '—' : '${roundHalfEven(s.load!)}', unit: ''), color: c.accent)),
       ]),
+      if (a.steps != null && a.steps!.isNotEmpty && a.planned != null) _stepsCard(context, c, a),
       _chartCard(context, c, s.sport),
       if (track != null)
         EndCard(head: cardHead(context, 'Percurso'), children: [
@@ -271,6 +273,63 @@ class _EnduranceActivityPageState extends State<EnduranceActivityPage> {
           _sheetButton(c, _confirmDelete ? 'Toque de novo para apagar' : 'Apagar atividade', 'trash', _busy ? null : _delete, danger: true),
       ]),
     ];
+  }
+
+  /// Etapa por etapa, como os exercícios da musculação: o planejado e o que foi feito nele.
+  Widget _stepsCard(BuildContext context, AppColors c, EnduranceActivityDetail a) {
+    final steps = a.steps!, sport = a.planned!.sport;
+    Widget value(Measure m) => bigValue(context, m, size: 15);
+    return EndCard(
+      head: cardHead(
+        context,
+        'O que foi feito',
+        eyebrow: 'Etapa por etapa',
+        trailing: a.stepsMatched
+            ? Text('${math.min(a.laps.length, steps.length)} de ${steps.length} etapas', style: TextStyle(color: c.textMuted, fontSize: 13))
+            : null,
+      ),
+      children: [
+        if (!a.stepsMatched)
+          Text('As voltas desta atividade não seguem as etapas (volta automática ou manual). O planejado fica abaixo e o feito está em Voltas.',
+              style: TextStyle(color: c.textMuted, fontSize: 13)),
+        for (final r in steps)
+          Builder(builder: (context) {
+            final lap = r.lapIndex == null ? null : a.laps.where((l) => l.index == r.lapIndex).firstOrNull;
+            final missed = lap == null && a.stepsMatched;
+            return Container(
+              padding: const EdgeInsets.only(top: AppSpace.x1),
+              decoration: BoxDecoration(border: r.index == 0 ? null : Border(top: BorderSide(color: c.border))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: AppSpace.x1, children: [
+                Row(spacing: AppSpace.x1, children: [
+                  Text('${r.index + 1}', style: mono(context, size: 14, color: c.textFaint)),
+                  Text(EnduranceFormat.kindName(r.step.kind), style: TextStyle(color: c.text, fontSize: 14, fontWeight: FontWeight.w600)),
+                ]),
+                Text.rich(
+                  TextSpan(children: [
+                    const TextSpan(text: 'Plan.: '),
+                    TextSpan(text: EnduranceFormat.durationText(r.step.duration), style: mono(context, size: 13, color: c.textMuted)),
+                    TextSpan(text: ' · ${EnduranceFormat.targetText(sport, r.step.target)}'),
+                  ]),
+                  style: TextStyle(color: c.textMuted, fontSize: 13),
+                ),
+                if (lap != null)
+                  DefaultTextStyle.merge(
+                    style: mono(context, size: 15, weight: FontWeight.w600, color: c.text),
+                    child: Wrap(spacing: AppSpace.x2, runSpacing: AppSpace.x1, children: [
+                      Text(EnduranceFormat.clock((lap.movingSeconds > 0 ? lap.movingSeconds : lap.elapsedSeconds).toDouble())),
+                      if ((lap.distanceMeters ?? 0) > 0) value(EnduranceFormat.distance(lap.distanceMeters)),
+                      if ((lap.avgSpeed ?? 0) > 0) value(EnduranceFormat.pace(a.summary.sport, lap.avgSpeed)),
+                      if (lap.avgHeartRate != null) value((value: '${lap.avgHeartRate}', unit: 'bpm')),
+                      if (lap.avgPower != null) value((value: '${lap.avgPower}', unit: 'W')),
+                    ]),
+                  )
+                else if (missed)
+                  Text('Não feita', style: TextStyle(color: c.textFaint, fontSize: 15)),
+              ]),
+            );
+          }),
+      ],
+    );
   }
 
   Widget _sheetButton(AppColors c, String label, String icon, VoidCallback? onTap, {bool danger = false}) => TextButton(
@@ -560,4 +619,16 @@ class _EnduranceActivityPageState extends State<EnduranceActivityPage> {
       ],
     );
   }
+}
+
+/// Dono volta às atividades dele; o profissional, ao histórico do aluno (aba Endurance) — o
+/// personal em alunos/, a nutricionista em pacientes/. O gestor não tem histórico: início.
+String backHref(EnduranceActivityDetail a, String? role) {
+  if (a.isOwner) return '/endurance/atividades';
+  final owner = a.summary.ownerId;
+  return switch (role) {
+    Roles.personal => '/alunos/$owner/historico?tipo=endurance',
+    Roles.nutritionist => '/pacientes/$owner/historico?tipo=endurance',
+    _ => '/inicio',
+  };
 }

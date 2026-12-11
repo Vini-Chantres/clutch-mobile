@@ -8,9 +8,10 @@ import 'statistics_page.dart';
 
 /// Telas da F3 desta pasta, pelo padrão da rota (entram no `kScreens` do router).
 final Map<String, Widget Function(GoRouterState state)> progressScreens = {
-  '/historico': (_) => const HistoryPage(),
-  '/alunos/:ownerId/historico': (s) => HistoryPage(ownerId: s.pathParameters['ownerId']),
-  '/pacientes/:ownerId/historico': (s) => HistoryPage(ownerId: s.pathParameters['ownerId'], patient: true),
+  '/historico': (s) => HistoryPage(endurance: _endurance(s)),
+  '/alunos/:ownerId/historico': (s) => HistoryPage(ownerId: s.pathParameters['ownerId'], endurance: _endurance(s)),
+  '/pacientes/:ownerId/historico': (s) =>
+      HistoryPage(ownerId: s.pathParameters['ownerId'], patient: true, endurance: _endurance(s)),
   '/estatisticas': (_) => const StatisticsPage(),
   '/alunos/:studentId/estatisticas': (s) =>
       StatisticsPage(key: ValueKey(s.pathParameters['studentId']), studentId: s.pathParameters['studentId']),
@@ -25,3 +26,5 @@ final Map<String, Widget Function(GoRouterState state)> progressScreens = {
   '/conquistas': (s) =>
       AchievementsPage(nova: s.uri.queryParameters['nova'], de: double.tryParse(s.uri.queryParameters['de'] ?? '')),
 };
+
+bool _endurance(GoRouterState s) => s.uri.queryParameters['tipo'] == 'endurance';

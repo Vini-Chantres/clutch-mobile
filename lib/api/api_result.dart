@@ -3,13 +3,17 @@
 class ApiResult<T> {
   const ApiResult.ok(this.value)
       : isSuccess = true,
-        error = null;
+        error = null,
+        statusCode = null;
 
-  const ApiResult.fail(String this.error)
+  const ApiResult.fail(String this.error, {this.statusCode})
       : isSuccess = false,
         value = null;
 
   final bool isSuccess;
   final T? value;
   final String? error;
+
+  /// Status HTTP da falha quando a API respondeu; nulo em erro de rede ou tempo esgotado.
+  final int? statusCode;
 }

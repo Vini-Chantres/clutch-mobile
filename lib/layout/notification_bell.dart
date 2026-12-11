@@ -133,17 +133,18 @@ class _NotificationBellState extends State<NotificationBell> {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                // `.notification-bell-trigger`: 44 px, bloco com linha de 1 px.
+                // Igual ao botão do menu (pedido de 11/12/2026): sem bloco de fundo, linha de
+                // 1 px e o símbolo em areia.
                 Container(
                   width: 44,
-                  height: 44,
+                  height: 40,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: c.surface,
+                    color: c.topbarBg,
                     border: Border.all(color: c.border),
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
-                  child: AppIcon('bell', size: 24, color: c.text),
+                  child: AppIcon('bell', size: 24, color: c.brandLine),
                 ),
                 if (count > 0)
                   Positioned(

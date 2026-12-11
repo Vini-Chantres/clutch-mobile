@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -12,18 +13,23 @@ import '../../widgets/buttons.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/surfaces.dart';
 import '../../widgets/training/exercise_instructions.dart';
+import '../../widgets/training/training_kind_tabs.dart';
+import '../endurance/endurance_activities_tab.dart';
 import '../system_pages.dart';
 import 'progress_widgets.dart';
 
 /// `History.razor`: `/historico` (o próprio), `/alunos/:ownerId/historico` e
 /// `/pacientes/:ownerId/historico`. Fora do menu; a porta é "Meus treinos".
 class HistoryPage extends StatelessWidget {
-  const HistoryPage({super.key, this.ownerId, this.patient = false});
+  const HistoryPage({super.key, this.ownerId, this.patient = false, this.endurance = false});
 
   final String? ownerId;
 
   /// Veio por `/pacientes/...` (o voltar leva à ficha do paciente).
   final bool patient;
+
+  /// Aba Endurance (`?tipo=endurance`): na URL para o "voltar" da atividade cair nela.
+  final bool endurance;
 
   String get _back => ownerId == null ? '/treinos' : '/${patient ? 'pacientes' : 'alunos'}/$ownerId/treinos';
 
@@ -35,7 +41,18 @@ class HistoryPage extends StatelessWidget {
       const SizedBox(height: AppSpace.x2),
       const PageTitle('Histórico de treinos'),
       const SizedBox(height: AppSpace.x2),
-      SessionHistory(key: ValueKey(ownerId), showHeading: false, ownerId: ownerId),
+      TrainingKindTabs(
+        endurance: endurance,
+        enduranceChanged: (v) {
+          final path = GoRouterState.of(context).uri.path;
+          context.go(v ? '$path?tipo=endurance' : path);
+        },
+      ),
+      const SizedBox(height: AppSpace.x2),
+      if (endurance)
+        EnduranceActivitiesTab(key: ValueKey('e$ownerId'), ownerId: ownerId, allowUpload: false)
+      else
+        SessionHistory(key: ValueKey(ownerId), showHeading: false, ownerId: ownerId),
     ],
   );
 }

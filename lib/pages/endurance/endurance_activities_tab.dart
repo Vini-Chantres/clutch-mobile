@@ -28,9 +28,12 @@ Future<({String name, int size, Future<List<int>> Function() read})?> _pickFit()
 /// `EnduranceActivitiesTab.razor`: atividades realizadas, mais recentes primeiro, com
 /// importação de FIT.
 class EnduranceActivitiesTab extends StatefulWidget {
-  const EnduranceActivitiesTab({super.key, this.ownerId, this.pickFit});
+  const EnduranceActivitiesTab({super.key, this.ownerId, this.pickFit, this.allowUpload = true});
 
   final String? ownerId;
+
+  /// Falso no Histórico: lá é consulta, a importação fica na aba Atividades do Endurance.
+  final bool allowUpload;
   final FitPicker? pickFit;
 
   @override
@@ -104,17 +107,20 @@ class _EnduranceActivitiesTabState extends State<EnduranceActivitiesTab> {
           _sport = s;
           _load(reset: true);
         }),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AppButton(
-            label: _uploading ? 'Importando…' : 'Importar FIT',
-            icon: const AppIcon('upload', size: 20),
-            onPressed: _uploading ? null : _upload,
+        if (widget.allowUpload)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AppButton(
+              label: _uploading ? 'Importando…' : 'Importar FIT',
+              icon: const AppIcon('upload', size: 20),
+              onPressed: _uploading ? null : _upload,
+            ),
           ),
-        ),
         if (_note != null) endNote(context, _note!),
         if (items == null)
           const Skeleton()
+        else if (items.isEmpty && !widget.allowUpload)
+          EndCard(children: [Text('Nenhum treino de endurance feito ainda.', style: TextStyle(color: c.textMuted, fontSize: 14))])
         else if (items.isEmpty)
           EndCard(children: [
             Text.rich(

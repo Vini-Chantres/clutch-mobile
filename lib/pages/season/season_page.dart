@@ -171,6 +171,12 @@ class _SeasonPageState extends State<SeasonPage> {
     await _reload();
   }
 
+  // Personal sem plano pago: lê a temporada que já existe, mas não monta nem ajusta.
+  Widget _planNotice(BuildContext context) => SeasonWarn(
+    'A temporada faz parte dos planos pagos. Assine um plano para montar e ajustar a periodização dos seus alunos.',
+    action: AppButton.primary(label: 'Ver planos', onPressed: () => context.go('/planos')),
+  );
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -185,6 +191,8 @@ class _SeasonPageState extends State<SeasonPage> {
         SeasonWarn(_loadError!)
       else if (cat == null || ctx == null)
         const Skeleton.cards(count: 2)
+      else if (draft == null && ctx.needsPlan)
+        _planNotice(context)
       else if (draft == null)
         EmptyState(
           iconName: 'calendar',
@@ -195,6 +203,7 @@ class _SeasonPageState extends State<SeasonPage> {
         )
       else ...[
         PageTitle(_isStudent ? 'Minha temporada' : 'Temporada · ${ctx.ownerName}'),
+        if (ctx.needsPlan) _planNotice(context),
         if (!_isStudent && plan != null)
           Align(
             alignment: Alignment.centerLeft,

@@ -152,7 +152,7 @@ Map<String, Object?> _season(int currentWeek) => {
   'canManage': true,
 };
 
-Map<String, Object?> _current({required bool canManage, Map<String, Object?>? season}) => {
+Map<String, Object?> _current({required bool canManage, Map<String, Object?>? season, bool needsPlan = false}) => {
   'ownerId': 'a1',
   'ownerName': 'Marina Souza',
   'ownerAge': 34,
@@ -161,6 +161,7 @@ Map<String, Object?> _current({required bool canManage, Map<String, Object?>? se
   'currentPlanName': 'Hipertrofia A/B',
   'currentPlanSessions': 3,
   'season': season,
+  'needsPlan': needsPlan,
 };
 
 void main() {
@@ -272,6 +273,19 @@ void main() {
     testWidgets('aluno sem temporada vê que o personal ainda não montou', (tester) async {
       await pump(tester, 'student', null, (r) => r.url.path.endsWith('/catalog') ? ok(_catalog()) : ok(_current(canManage: false)));
       expect(find.text('Seu personal ainda não montou a sua temporada.'), findsOneWidget);
+      expect(find.text('Criar temporada'), findsNothing);
+    });
+
+    testWidgets('personal sem plano pago vê o aviso no lugar do construtor', (tester) async {
+      await pump(
+        tester,
+        'personal',
+        'a1',
+        (r) => r.url.path.endsWith('/catalog') ? ok(_catalog()) : ok(_current(canManage: false, needsPlan: true)),
+      );
+      expect(find.textContaining('faz parte dos planos pagos'), findsOneWidget);
+      expect(find.text('Ver planos'), findsOneWidget);
+      expect(find.textContaining('Só o personal monta'), findsNothing);
       expect(find.text('Criar temporada'), findsNothing);
     });
 

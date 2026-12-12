@@ -426,6 +426,7 @@ class SeasonCurrent {
     required this.isNewStudent,
     required this.currentPlanName,
     required this.season,
+    this.needsPlan = false,
   });
 
   factory SeasonCurrent.fromJson(Json j) => SeasonCurrent(
@@ -436,6 +437,7 @@ class SeasonCurrent {
     isNewStudent: j['isNewStudent'] as bool,
     currentPlanName: j['currentPlanName'] as String?,
     season: j['season'] == null ? null : SeasonInfo.fromJson(j['season'] as Json),
+    needsPlan: j['needsPlan'] as bool? ?? false,
   );
 
   final String ownerId, ownerName;
@@ -443,6 +445,9 @@ class SeasonCurrent {
   final bool canManage, isNewStudent;
   final String? currentPlanName;
   final SeasonInfo? season;
+
+  /// Personal do aluno sem plano pago: lê, mas não monta (a tela mostra o aviso).
+  final bool needsPlan;
 
   SeasonCurrent withSeason(SeasonInfo? s) => SeasonCurrent(
     ownerId: ownerId,
@@ -452,6 +457,7 @@ class SeasonCurrent {
     isNewStudent: isNewStudent,
     currentPlanName: currentPlanName,
     season: s,
+    needsPlan: needsPlan,
   );
 }
 

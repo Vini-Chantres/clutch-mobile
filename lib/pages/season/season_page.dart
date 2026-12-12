@@ -8,6 +8,7 @@ import '../../api/api_client.dart';
 import '../../api/season_api.dart';
 import '../../auth/auth_state.dart';
 import '../../season/season_models.dart';
+import '../../season/season_training_models.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/confirmation.dart';
@@ -15,6 +16,7 @@ import '../../widgets/feedback.dart';
 import '../../widgets/training/perf_parts.dart';
 import '../system_pages.dart';
 import 'season_builder.dart';
+import 'season_trainings.dart';
 import 'season_ui.dart';
 import 'season_views.dart';
 
@@ -39,7 +41,9 @@ class _SeasonPageState extends State<SeasonPage> {
   SeasonDraft? _draft;
   SeasonPlan? _preview;
   String? _loadError, _saveError, _previewError;
-  bool _busy = false, _previewing = false, _editing = false, _studentView = false, _conflict = false;
+  bool _busy = false, _previewing = false, _editing = false, _conflict = false;
+  String _view = 'macro';
+  SeasonTrainingWeek? _thisWeek;
   Timer? _debounce;
   int _generation = 0;
 
@@ -85,6 +89,36 @@ class _SeasonPageState extends State<SeasonPage> {
       _ctx = current.value;
       _draft = _ctx!.season?.draft ?? (_ctx!.canManage ? _newDraft(_ctx!.isNewStudent) : null);
     });
+    await _loadThisWeek();
+  }
+
+  bool get _applied => _season?.appliedAt != null && !_dirty;
+
+  /// "Esta semana" da visão do aluno: só o que o personal liberou tem conteúdo.
+  Future<void> _loadThisWeek() async {
+    final s = _season;
+    _thisWeek = null;
+    if (s == null || s.appliedAt == null || s.currentWeek < 1 || s.currentWeek > s.plan.weeks.length) return;
+    final week = await _api.week(s.id, s.currentWeek);
+    if (mounted && week.isSuccess) setState(() => _thisWeek = week.value);
+  }
+
+  Future<void> _applyTrainings() async {
+    final s = _season, ctx = _ctx;
+    if (s == null || ctx == null) return;
+    setState(() {
+      _busy = true;
+      _saveError = null;
+    });
+    final result = await _api.apply(s.id);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!result.isSuccess) return setState(() => _saveError = result.error);
+    setState(() {
+      _ctx = ctx.withSeason(s.withApplied(result.value!.appliedAt));
+      _view = 'treinos';
+    });
+    await _loadThisWeek();
   }
 
   /// Rascunho vazio: começa na próxima segunda, 12 semanas, semana leve pelo nível.
@@ -207,15 +241,26 @@ class _SeasonPageState extends State<SeasonPage> {
         if (!_isStudent && plan != null)
           Align(
             alignment: Alignment.centerLeft,
-            child: PerfSegmented<bool>(
+            child: PerfSegmented<String>(
               label: 'Visão',
-              options: const [(false, 'Macro'), (true, 'Como o aluno vê')],
-              value: _studentView,
-              onChanged: (v) => setState(() => _studentView = v),
+              options: [('macro', 'Macro'), if (_applied) ('treinos', 'Treinos'), ('aluno', 'Como o aluno vê')],
+              value: _view == 'treinos' && !_applied ? 'macro' : _view,
+              onChanged: (v) => setState(() => _view = v),
             ),
           ),
         if (_season != null && ctx.canManage && !_editing)
-          AppButton.primary(label: 'Ajustar temporada', onPressed: () => setState(() => _editing = true)),
+          Wrap(
+            spacing: AppSpace.x1,
+            runSpacing: AppSpace.x1,
+            children: [
+              if (_season!.appliedAt == null) ...[
+                AppButton(label: 'Ajustar temporada', onPressed: () => setState(() => _editing = true)),
+                AppButton.primary(label: 'Gerar os treinos', onPressed: _busy ? null : _applyTrainings),
+              ] else
+                AppButton.primary(label: 'Ajustar temporada', onPressed: () => setState(() => _editing = true)),
+            ],
+          ),
+        if (!_showBuilder && _saveError != null) SeasonWarn(_saveError!),
         if (_showBuilder)
           SeasonBuilder(
             catalog: cat,
@@ -239,8 +284,10 @@ class _SeasonPageState extends State<SeasonPage> {
             _previewing ? 'Montando a temporada…' : _previewError ?? 'Escolha a modalidade principal e o objetivo para ver a temporada.',
             style: TextStyle(color: c.textMuted, fontSize: 13.5),
           )
-        else if (_isStudent || _studentView)
-          SeasonStudentView(plan: plan, draft: draft, catalog: cat, week: _studentWeek)
+        else if (_view == 'treinos' && _applied && !_isStudent)
+          SeasonTrainings(api: _api, season: _season!, catalog: cat)
+        else if (_isStudent || _view == 'aluno')
+          SeasonStudentView(plan: plan, draft: draft, catalog: cat, week: _studentWeek, applied: _applied, thisWeek: _thisWeek)
         else
           SeasonResult(
             plan: plan,

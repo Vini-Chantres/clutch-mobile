@@ -386,6 +386,8 @@ class SeasonInfo {
     required this.studentWasNew,
     required this.plan,
     required this.currentWeek,
+    this.appliedAt,
+    this.approvalMode = 'week',
   });
 
   factory SeasonInfo.fromJson(Json j) => SeasonInfo(
@@ -404,6 +406,8 @@ class SeasonInfo {
     studentWasNew: j['studentWasNew'] as bool,
     plan: SeasonPlan.fromJson(j['plan'] as Json),
     currentWeek: j['currentWeek'] as int,
+    appliedAt: j['appliedAt'] == null ? null : DateTime.parse(j['appliedAt'] as String),
+    approvalMode: j['approvalMode'] as String? ?? 'week',
   );
 
   final String id;
@@ -414,6 +418,21 @@ class SeasonInfo {
 
   /// 0 = ainda não começou; além do fim = encerrada.
   final int currentWeek;
+
+  /// Fase 2: quando os treinos foram gerados (nulo = ainda não).
+  final DateTime? appliedAt;
+  final String approvalMode;
+
+  SeasonInfo withApplied(DateTime? at) => SeasonInfo(
+    id: id,
+    version: version,
+    draft: draft,
+    studentWasNew: studentWasNew,
+    plan: plan,
+    currentWeek: currentWeek,
+    appliedAt: at,
+    approvalMode: approvalMode,
+  );
 }
 
 @immutable

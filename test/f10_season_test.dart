@@ -6,6 +6,7 @@ import 'package:clutch/auth/auth_state.dart';
 import 'package:clutch/auth/session_store.dart';
 import 'package:clutch/pages/season/season_builder.dart';
 import 'package:clutch/pages/season/season_page.dart';
+import 'package:clutch/pages/season/season_trainings.dart';
 import 'package:clutch/season/season_models.dart';
 import 'package:clutch/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -150,6 +151,76 @@ Map<String, Object?> _season(int currentWeek) => {
   'plan': _plan('corrida'),
   'currentWeek': currentWeek,
   'canManage': true,
+};
+
+// ── Fase 2: treinos ──
+
+Map<String, Object?> _session(String key, String modality, int index, int day, String title, bool gym, {String status = 'draft', bool released = false}) => {
+  'key': key,
+  'week': 1,
+  'modalityId': modality,
+  'modalityIndex': index,
+  'day': day,
+  'date': _d(_today.add(Duration(days: 7 + day))),
+  'title': title,
+  'quality': false,
+  'gym': gym,
+  'phase': 'Base',
+  'status': status,
+  'edited': false,
+  'moved': false,
+  'fromWeek': null,
+  'released': released,
+  'note': released ? 'Ritmo confortável' : null,
+  'load': 100,
+  'exercises': gym
+      ? [
+          {'exerciseId': 'e1', 'name': 'Agachamento No Smith', 'pattern': 'agachar', 'patternName': 'Agachar', 'sets': 3, 'reps': '8–12', 'rir': 2, 'percent1Rm': null, 'targetKg': null},
+        ]
+      : null,
+  'blocks': gym
+      ? null
+      : [
+          {'title': 'Contínuo', 'count': null, 'duration': 48, 'zone': 'Z1', 'rest': null, 'unit': 'min'},
+        ],
+};
+
+Map<String, Object?> _week({bool approved = false, bool student = false}) {
+  final run = _session('1|corrida|0', 'corrida', 0, 0, 'Rodagem leve', false, status: approved || student ? 'approved' : 'draft', released: approved || student);
+  final gym = student
+      ? {..._session('1|musc|0', 'musc', 1, 1, 'Força geral', true), 'exercises': null}
+      : _session('1|musc|0', 'musc', 1, 1, 'Força geral', true, status: approved ? 'approved' : 'draft', released: approved);
+  final sessions = [run, gym];
+  return {
+    'seasonId': 's1',
+    'week': 1,
+    'weeks': 3,
+    'start': _d(_today.add(const Duration(days: 7))),
+    'end': _d(_today.add(const Duration(days: 13))),
+    'phase': 'base',
+    'phaseName': 'Base',
+    'light': false,
+    'approvalMode': 'week',
+    'due': _d(_today.add(const Duration(days: 4))),
+    'plannedLoad': 1826,
+    'generatedLoad': 1826,
+    'pending': sessions.where((x) => x['status'] == 'draft').length,
+    'approved': sessions.where((x) => x['status'] == 'approved').length,
+    'raceDays': <int>[],
+    'canManage': !student,
+    'sessions': sessions,
+  };
+}
+
+Map<String, Object?> _overview({bool approved = false}) => {
+  'seasonId': 's1',
+  'appliedAt': '2026-12-12T10:00:00Z',
+  'approvalMode': 'week',
+  'currentWeek': 1,
+  'canManage': true,
+  'weeks': [
+    {'week': 1, 'start': _d(_today.add(const Duration(days: 7))), 'total': 2, 'approved': approved ? 2 : 0, 'pending': approved ? 0 : 2, 'skipped': 0},
+  ],
 };
 
 Map<String, Object?> _current({required bool canManage, Map<String, Object?>? season, bool needsPlan = false}) => {
@@ -350,6 +421,113 @@ void main() {
       await tester.ensureVisible(find.text('Ajustar temporada'));
       await tester.pump();
       expect(tester.takeException(), isNull);
+    });
+
+    Future<void> show(WidgetTester tester, String text) async {
+      await tester.scrollUntilVisible(find.text(text), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text(text));
+      await tester.pump();
+    }
+
+    testWidgets('personal gera os treinos e cai na aba Treinos', (tester) async {
+      var applied = false;
+      await pump(tester, 'personal', 'a1', (r) {
+        final path = r.url.path;
+        if (path.endsWith('/catalog')) return ok(_catalog());
+        if (path.endsWith('/current')) return ok(_current(canManage: true, season: _season(1)));
+        if (r.method == 'POST' && path.endsWith('/s1/trainings')) {
+          applied = true;
+          return ok(_overview());
+        }
+        if (path.contains('/trainings/weeks/')) return ok(_week());
+        return ok(_overview());
+      });
+      await tester.tap(find.text('Gerar os treinos'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(applied, isTrue);
+      expect(find.text('TREINOS DA TEMPORADA · GERADOS COMO RASCUNHO'), findsOneWidget);
+      await show(tester, 'Aprovar 2 sessões');
+      expect(find.text('Rodagem leve'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('personal aprova a semana inteira', (tester) async {
+      var approved = false;
+      await pump(tester, 'personal', 'a1', (r) {
+        final path = r.url.path;
+        if (path.endsWith('/catalog')) return ok(_catalog());
+        if (path.endsWith('/current')) return ok(_current(canManage: true, season: {..._season(1), 'appliedAt': '2026-12-12T10:00:00Z'}));
+        if (path.endsWith('/weeks/1/approve')) {
+          approved = true;
+          return ok(_week(approved: true));
+        }
+        if (path.contains('/trainings/weeks/')) return ok(_week(approved: approved));
+        return ok(_overview(approved: approved));
+      });
+      await tester.tap(find.text('Treinos'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await show(tester, 'Aprovar 2 sessões');
+      await tester.tap(find.text('Aprovar 2 sessões'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(approved, isTrue);
+      expect(find.text('Semana aprovada'), findsOneWidget);
+    });
+
+    testWidgets('gaveta muda as séries e aprova a sessão', (tester) async {
+      Map<String, dynamic>? saved;
+      await pump(tester, 'personal', 'a1', (r) {
+        final path = r.url.path;
+        if (path.endsWith('/catalog')) return ok(_catalog());
+        if (path.endsWith('/current')) return ok(_current(canManage: true, season: {..._season(1), 'appliedAt': '2026-12-12T10:00:00Z'}));
+        if (r.method == 'PUT' && path.endsWith('/trainings/sessions')) {
+          saved = jsonDecode(r.body) as Map<String, dynamic>;
+          return ok(_week());
+        }
+        if (path.contains('/trainings/weeks/')) return ok(_week());
+        return ok(_overview());
+      });
+      await tester.tap(find.text('Treinos'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await show(tester, 'Força geral');
+      await tester.tap(find.text('Força geral'));
+      await tester.pumpAndSettle();
+      expect(find.text('Agachamento No Smith'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Mais séries'));
+      await tester.pump();
+      final approve = find.descendant(of: find.byType(SeasonSessionEditor), matching: find.text('Aprovar'));
+      await tester.ensureVisible(approve);
+      await tester.pump();
+      await tester.tap(approve);
+      await tester.pumpAndSettle();
+      expect(saved!['action'], 'approve');
+      expect(saved!['key'], '1|musc|0');
+      expect(saved!['day'], 1);
+      expect(((saved!['content'] as Map)['exercises'] as List).single['sets'], 4);
+      expect(find.byType(SeasonSessionEditor), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('aluno vê esta semana pronta ou em preparo', (tester) async {
+      await pump(tester, 'student', null, (r) {
+        final path = r.url.path;
+        if (path.endsWith('/catalog')) return ok(_catalog());
+        if (path.endsWith('/current')) return ok(_current(canManage: false, season: {..._season(1), 'appliedAt': '2026-12-12T10:00:00Z'}));
+        return ok(_week(student: true));
+      });
+      await show(tester, 'Esta semana');
+      expect(find.text('Seg · Rodagem leve'), findsOneWidget);
+      expect(find.text('“Ritmo confortável”'), findsOneWidget);
+      expect(find.text('seu personal está ajustando'), findsOneWidget);
+      expect(find.text('PRONTO'), findsOneWidget);
+      expect(find.text('EM PREPARO'), findsOneWidget);
     });
 
     testWidgets('versão velha mostra o conflito e oferece recarregar', (tester) async {

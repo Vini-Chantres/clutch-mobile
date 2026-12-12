@@ -92,6 +92,7 @@ class _PlansPageState extends State<PlansPage> {
       // Estatísticas é do próprio treino; o nutricionista acompanha pela tela do paciente.
       if (role != Roles.nutritionist) AppButton(label: 'Estatísticas', onPressed: () => context.go('/estatisticas')),
       AppButton(label: 'Evolução', onPressed: () => context.go('/evolucao')),
+      if (role == Roles.student) AppButton(label: 'Temporada', onPressed: () => context.go('/temporada')),
     ];
     return ListView(
       padding: plansPagePadding,

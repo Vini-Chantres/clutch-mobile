@@ -1,0 +1,260 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../api/api_client.dart';
+import '../../api/season_api.dart';
+import '../../auth/auth_state.dart';
+import '../../season/season_models.dart';
+import '../../theme/tokens.dart';
+import '../../widgets/buttons.dart';
+import '../../widgets/confirmation.dart';
+import '../../widgets/feedback.dart';
+import '../../widgets/training/perf_parts.dart';
+import '../system_pages.dart';
+import 'season_builder.dart';
+import 'season_ui.dart';
+import 'season_views.dart';
+
+/// `SeasonPage.razor`: `/temporada` (aluno), `/alunos/:id/temporada` e `/pacientes/:id/temporada`.
+/// Só o personal monta; aluno, nutricionista e gestor só veem.
+class SeasonPage extends StatefulWidget {
+  const SeasonPage({super.key, this.studentId, this.api});
+
+  final String? studentId;
+
+  /// Injetável para teste; por padrão, o cliente do app.
+  final SeasonApi? api;
+
+  @override
+  State<SeasonPage> createState() => _SeasonPageState();
+}
+
+class _SeasonPageState extends State<SeasonPage> {
+  late final SeasonApi _api = widget.api ?? SeasonApi(context.read<ApiClient>());
+  SeasonCatalog? _catalog;
+  SeasonCurrent? _ctx;
+  SeasonDraft? _draft;
+  SeasonPlan? _preview;
+  String? _loadError, _saveError, _previewError;
+  bool _busy = false, _previewing = false, _editing = false, _studentView = false, _conflict = false;
+  Timer? _debounce;
+  int _generation = 0;
+
+  String? get _role => context.read<AuthState>().currentUser?.role;
+  bool get _isStudent => _role == Roles.student;
+  SeasonInfo? get _season => _ctx?.season;
+  bool get _showBuilder => _ctx?.canManage == true && (_season == null || _editing);
+  bool get _dirty => _season != null && _draft != null && _season!.draft != _draft;
+  SeasonPlan? get _plan => _season != null && !_dirty ? _season!.plan : _preview;
+  int get _studentWeek => _season != null && !_dirty ? _season!.currentWeek : 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    setState(() {
+      _loadError = _saveError = _previewError = null;
+      _conflict = _editing = false;
+      _preview = null;
+    });
+    final catalog = _catalog == null ? await _api.catalog() : null;
+    final current = await _api.current(widget.studentId);
+    if (!mounted) return;
+    setState(() {
+      if (catalog != null && !catalog.isSuccess) {
+        _loadError = catalog.error;
+        return;
+      }
+      _catalog ??= catalog!.value;
+      if (!current.isSuccess) {
+        _loadError = current.error;
+        return;
+      }
+      _ctx = current.value;
+      _draft = _ctx!.season?.draft ?? (_ctx!.canManage ? _newDraft(_ctx!.isNewStudent) : null);
+    });
+  }
+
+  /// Rascunho vazio: começa na próxima segunda, 12 semanas, semana leve pelo nível.
+  static SeasonDraft _newDraft(bool newStudent) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final days = (DateTime.monday - today.weekday + 7) % 7;
+    return SeasonDraft(
+      objective: '',
+      startDate: today.add(Duration(days: days == 0 ? 7 : days)),
+      durationWeeks: 12,
+      deloadMode: 'auto',
+      distribution: 'pol',
+      firstPhaseSource: newStudent ? 'clutch' : null,
+      modalities: const [],
+      events: const [],
+    );
+  }
+
+  void _onDraft(SeasonDraft d) {
+    setState(() {
+      _draft = d;
+      _saveError = null;
+      _previewError = null;
+    });
+    _debounce?.cancel();
+    final gen = ++_generation;
+    if (d.principal == null || (_season != null && !_dirty)) {
+      setState(() => _preview = null);
+      return;
+    }
+    setState(() => _previewing = true);
+    // Simula na API a cada mudança (o motor é um só); a resposta velha é descartada.
+    _debounce = Timer(const Duration(milliseconds: 200), () async {
+      final result = await _api.preview(_ctx!.ownerId, d);
+      if (!mounted || gen != _generation) return;
+      setState(() {
+        _previewing = false;
+        _preview = result.isSuccess ? result.value : null;
+        _previewError = result.isSuccess ? null : result.error;
+      });
+    });
+  }
+
+  Future<void> _save() async {
+    final d = _draft, ctx = _ctx;
+    if (d == null || ctx == null) return;
+    setState(() {
+      _busy = true;
+      _saveError = null;
+    });
+    final s = _season;
+    final result = s == null ? await _api.create(ctx.ownerId, d) : await _api.update(s.id, s.version, d);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (!result.isSuccess) {
+        // Versão velha: a API recusa em vez de sobrescrever o que outra pessoa salvou.
+        _conflict = s != null && (result.error ?? '').toLowerCase().contains('mudou');
+        _saveError = result.error;
+        return;
+      }
+      _ctx = ctx.withSeason(result.value);
+      _draft = result.value!.draft;
+      _preview = null;
+      _editing = false;
+    });
+  }
+
+  Future<void> _end() async {
+    final s = _season;
+    if (s == null) return;
+    final ok = await askConfirmation(
+      context,
+      title: 'Encerrar temporada',
+      message: 'A temporada sai de ativa e fica no histórico do aluno. Dá para montar outra em seguida.',
+      confirmLabel: 'Encerrar',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    final result = await _api.end(s.id);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!result.isSuccess) return setState(() => _saveError = result.error);
+    await _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final cat = _catalog, ctx = _ctx, draft = _draft, plan = _plan;
+    final children = <Widget>[
+      if (widget.studentId != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AppButton(label: '← Voltar', onPressed: () => context.go(_role == Roles.nutritionist ? '/pacientes' : '/alunos')),
+        ),
+      if (_loadError != null)
+        SeasonWarn(_loadError!)
+      else if (cat == null || ctx == null)
+        const Skeleton.cards(count: 2)
+      else if (draft == null)
+        EmptyState(
+          iconName: 'calendar',
+          title: 'Sem temporada',
+          description: _isStudent
+              ? 'Seu personal ainda não montou a sua temporada.'
+              : 'Este aluno ainda não tem temporada. Só o personal monta.',
+        )
+      else ...[
+        PageTitle(_isStudent ? 'Minha temporada' : 'Temporada · ${ctx.ownerName}'),
+        if (!_isStudent && plan != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PerfSegmented<bool>(
+              label: 'Visão',
+              options: const [(false, 'Macro'), (true, 'Como o aluno vê')],
+              value: _studentView,
+              onChanged: (v) => setState(() => _studentView = v),
+            ),
+          ),
+        if (_season != null && ctx.canManage && !_editing)
+          AppButton.primary(label: 'Ajustar temporada', onPressed: () => setState(() => _editing = true)),
+        if (_showBuilder)
+          SeasonBuilder(
+            catalog: cat,
+            context: ctx,
+            draft: draft,
+            onChanged: _onDraft,
+            existing: _season != null,
+            dirty: _dirty,
+            busy: _busy,
+            error: _saveError,
+            onSave: _save,
+            onEnd: _end,
+          ),
+        if (_conflict)
+          SeasonWarn(
+            'Outra pessoa salvou esta temporada antes de você.',
+            action: AppButton(label: 'Recarregar', onPressed: _reload),
+          ),
+        if (plan == null)
+          Text(
+            _previewing ? 'Montando a temporada…' : _previewError ?? 'Escolha a modalidade principal e o objetivo para ver a temporada.',
+            style: TextStyle(color: c.textMuted, fontSize: 13.5),
+          )
+        else if (_isStudent || _studentView)
+          SeasonStudentView(plan: plan, draft: draft, catalog: cat, week: _studentWeek)
+        else
+          SeasonResult(
+            plan: plan,
+            draft: draft,
+            catalog: cat,
+            studentWasNew: _season?.studentWasNew ?? ctx.isNewStudent,
+            eyebrow: _season == null
+                ? 'Prévia · ainda não salva'
+                : _dirty
+                ? 'Prévia das alterações'
+                : 'Temporada ativa · semana ${_season!.currentWeek}',
+          ),
+      ],
+    ];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(AppSpace.x2, AppSpace.x2, AppSpace.x2, AppSpace.x4),
+      children: [
+        for (final (i, w) in children.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpace.x2),
+            child: w,
+          ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,368 @@
+import 'dart:convert';
+
+import 'package:clutch/api/api_client.dart';
+import 'package:clutch/auth/auth_api.dart';
+import 'package:clutch/auth/auth_state.dart';
+import 'package:clutch/auth/session_store.dart';
+import 'package:clutch/pages/season/season_builder.dart';
+import 'package:clutch/pages/season/season_page.dart';
+import 'package:clutch/season/season_models.dart';
+import 'package:clutch/theme/app_theme.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+// Periodização, fase 1: quem monta é o personal; aluno, nutricionista e gestor só veem.
+
+String _d(DateTime d) => d.toIso8601String().substring(0, 10);
+final _today = DateUtils.dateOnly(DateTime.now());
+
+Map<String, Object?> _catalog() => {
+  'categories': [
+    {'id': 'end', 'name': 'Resistência'},
+    {'id': 'gym', 'name': 'Academia'},
+  ],
+  'modalities': [
+    {
+      'id': 'corrida',
+      'name': 'Corrida',
+      'category': 'end',
+      'family': 'end',
+      'events': ['5 km', '10 km'],
+      'available': true,
+      'objectives': [
+        {'id': 'geral', 'name': 'Condicionamento'},
+        {'id': 'prova', 'name': 'Prova'},
+      ],
+      'needsEventFor': true,
+    },
+    {
+      'id': 'musc',
+      'name': 'Musculação',
+      'category': 'gym',
+      'family': 'estet',
+      'events': <String>[],
+      'available': true,
+      'objectives': [
+        {'id': 'hipert', 'name': 'Hipertrofia'},
+      ],
+      'needsEventFor': false,
+    },
+  ],
+  'experiences': [
+    {'id': 'ini', 'name': 'Iniciante'},
+    {'id': 'int', 'name': 'Intermediário'},
+  ],
+  'sessions': [1, 2, 3, 4, 5, 6],
+  'minutes': [30, 45, 60, 90, 120],
+  'durations': [8, 12, 16, 24],
+  'eventObjectives': ['end:prova'],
+  'evidence': [
+    {'finding': 'Polarizado rende mais.', 'rule': '80/20.', 'source': 'Seiler 2010'},
+  ],
+};
+
+Map<String, Object?> _plan(String principal) {
+  final start = _today.add(const Duration(days: 7));
+  Map<String, Object?> week(int i) => {
+    'index': i,
+    'start': _d(start.add(Duration(days: (i - 1) * 7))),
+    'end': _d(start.add(Duration(days: i * 7 - 1))),
+    'phase': i < 3 ? 'base' : 'dev',
+    'intensity': 2,
+    'tag': '',
+    'isLight': i == 2,
+    'load': 600 + i * 100,
+    'parts': [
+      {'modalityId': principal, 'complementaryPhase': null, 'sessions': 3, 'load': 600 + i * 100},
+    ],
+  };
+  Map<String, Object?> meso(String id, String name, String color, int from, int to) => {
+    'phase': id,
+    'name': name,
+    'color': color,
+    'forStudent': 'Construir o motor.',
+    'from': from,
+    'to': to,
+    'start': _d(start.add(Duration(days: (from - 1) * 7))),
+    'end': _d(start.add(Duration(days: to * 7 - 1))),
+    'details': [
+      {
+        'modalityId': principal,
+        'principal': true,
+        'phaseName': name,
+        'parameters': 'Volume sobe aos poucos',
+        'why': 'Base larga.',
+        'source': 'Seiler 2010',
+        'typicalWeek': [
+          {'name': 'Limiar', 'quality': true},
+        ],
+      },
+    ],
+    'notes': <Object>[],
+  };
+  return {
+    'family': 'end',
+    'summary': {
+      'weeks': 3,
+      'end': _d(start.add(const Duration(days: 20))),
+      'averageLoad': 800,
+      'peakWeek': 3,
+      'averageSessions': 3.0,
+      'evaluations': 1,
+      'events': 1,
+    },
+    'weeks': [week(1), week(2), week(3)],
+    'mesocycles': [meso('base', 'Base', 'good', 1, 2), meso('dev', 'Desenvolvimento', 'sand', 3, 3)],
+    'marks': [
+      {'week': 1, 'kind': 'aval', 'label': 'Avaliação'},
+      {'week': 3, 'kind': 'prova', 'label': 'Prova · 10 km'},
+    ],
+    'warnings': <String>[],
+  };
+}
+
+Map<String, Object?> _season(int currentWeek) => {
+  'id': 's1',
+  'ownerId': 'a1',
+  'status': 'active',
+  'version': 1,
+  'objective': 'prova',
+  'startDate': _d(_today.add(const Duration(days: 7))),
+  'durationWeeks': 3,
+  'deloadMode': 'auto',
+  'distribution': 'pol',
+  'firstPhaseSource': null,
+  'studentWasNew': false,
+  'modalities': [
+    {'id': 'corrida', 'principal': true, 'experience': 'ini', 'sessions': 3, 'minutes': 60},
+  ],
+  'events': [
+    {'name': 'Prova · 10 km', 'date': _d(_today.add(const Duration(days: 70))), 'endDate': null, 'distance': '10 km', 'priority': 'A'},
+  ],
+  'createdAt': '2026-12-12T10:00:00Z',
+  'updatedAt': '2026-12-12T10:00:00Z',
+  'endedAt': null,
+  'plan': _plan('corrida'),
+  'currentWeek': currentWeek,
+  'canManage': true,
+};
+
+Map<String, Object?> _current({required bool canManage, Map<String, Object?>? season}) => {
+  'ownerId': 'a1',
+  'ownerName': 'Marina Souza',
+  'ownerAge': 34,
+  'canManage': canManage,
+  'isNewStudent': false,
+  'currentPlanName': 'Hipertrofia A/B',
+  'currentPlanSessions': 3,
+  'season': season,
+};
+
+void main() {
+  group('regras do construtor', () {
+    final catalog = SeasonCatalog.fromJson(jsonDecode(jsonEncode(_catalog())) as Map<String, dynamic>);
+    final empty = SeasonDraft(
+      objective: '',
+      startDate: _today,
+      durationWeeks: 12,
+      deloadMode: 'auto',
+      distribution: 'pol',
+      firstPhaseSource: null,
+      modalities: const [],
+      events: const [],
+    );
+
+    test('a primeira modalidade vira principal e o objetivo cai no primeiro dela', () {
+      final d = SeasonDraftRules.toggle(catalog, empty, catalog.find('corrida')!, false);
+      expect(d.principal!.id, 'corrida');
+      expect(d.objective, 'geral');
+      expect(d.principal!.experience, 'int');
+    });
+
+    test('tirar a principal promove a próxima e limpa as provas', () {
+      var d = SeasonDraftRules.toggle(catalog, empty, catalog.find('corrida')!, true).copyWith(objective: 'prova');
+      d = SeasonDraftRules.addEvent(d, '10 km', _today);
+      d = SeasonDraftRules.toggle(catalog, d, catalog.find('musc')!, true);
+      expect(d.events.single.priority, 'A');
+      expect(d.events.single.date, _today.add(const Duration(days: 112)));
+
+      d = SeasonDraftRules.remove(catalog, d, 'corrida');
+      expect(d.principal!.id, 'musc');
+      expect(d.events, isEmpty);
+      expect(d.objective, 'hipert');
+      expect(d.principal!.sessions, 2, reason: 'academia começa em 2×');
+    });
+
+    test('a segunda prova entra como B, 10 semanas à frente', () {
+      var d = SeasonDraftRules.toggle(catalog, empty, catalog.find('corrida')!, false).copyWith(objective: 'prova');
+      d = SeasonDraftRules.addEvent(SeasonDraftRules.addEvent(d, '10 km', _today), '5 km', _today);
+      expect(d.events.map((e) => e.priority), ['A', 'B']);
+      expect(d.events.last.date, _today.add(const Duration(days: 70)));
+      expect(d.events.last.name, 'Prova · 5 km');
+    });
+  });
+
+  group('tela em 390 px', () {
+    Future<List<http.Request>> pump(
+      WidgetTester tester,
+      String role,
+      String? studentId,
+      http.Response Function(http.Request) handler,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final calls = <http.Request>[];
+      final mock = MockClient((r) async {
+        calls.add(r);
+        return handler(r);
+      });
+      final base = Uri.parse('http://api.test/');
+      final store = MemorySessionStore()..stored = StoredSession('A', 'R', AuthUser(id: '9', email: 'a@a', username: 'Conta', role: role));
+      final auth = AuthState(store);
+      await auth.initialize();
+      final api = ApiClient(
+        baseUrl: base,
+        auth: auth,
+        authApi: AuthApi(base, mock),
+        language: ExerciseLanguage(prefs),
+        billing: BillingGate(),
+        client: mock,
+      );
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: auth),
+            Provider.value(value: api),
+          ],
+          child: MaterialApp.router(
+            theme: buildTheme(Brightness.dark),
+            routerConfig: GoRouter(
+              routes: [
+                GoRoute(
+                  path: '/',
+                  builder: (_, _) => Scaffold(body: SeasonPage(studentId: studentId)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      return calls;
+    }
+
+    http.Response ok(Object? data) =>
+        http.Response.bytes(utf8.encode(jsonEncode({'data': data})), 200, headers: {'content-type': 'application/json'});
+    http.Response conflict() => http.Response.bytes(
+      utf8.encode(jsonEncode({'error': 'A temporada mudou desde que você abriu. Recarregue e tente de novo.'})),
+      409,
+      headers: {'content-type': 'application/json'},
+    );
+
+    testWidgets('aluno sem temporada vê que o personal ainda não montou', (tester) async {
+      await pump(tester, 'student', null, (r) => r.url.path.endsWith('/catalog') ? ok(_catalog()) : ok(_current(canManage: false)));
+      expect(find.text('Seu personal ainda não montou a sua temporada.'), findsOneWidget);
+      expect(find.text('Criar temporada'), findsNothing);
+    });
+
+    testWidgets('aluno vê a contagem até a prova e a fase, sem editar', (tester) async {
+      await pump(
+        tester,
+        'student',
+        null,
+        (r) => r.url.path.endsWith('/catalog') ? ok(_catalog()) : ok(_current(canManage: false, season: _season(1))),
+      );
+      expect(find.text('Minha temporada'), findsOneWidget);
+      expect((tester.widget(find.byKey(const ValueKey('season-count'))) as Text).data, '70');
+      expect(find.text('Ajustar temporada'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('nutricionista lê o macro e alterna para a visão do aluno', (tester) async {
+      await pump(
+        tester,
+        'nutritionist',
+        'a1',
+        (r) => r.url.path.endsWith('/catalog') ? ok(_catalog()) : ok(_current(canManage: false, season: _season(2))),
+      );
+      expect(find.text('Carga semanal da temporada'), findsOneWidget);
+      expect(find.text('Ajustar temporada'), findsNothing);
+      expect(find.text('Ajustes finos'), findsNothing);
+      await tester.tap(find.text('Como o aluno vê'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('season-count')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('personal monta com prévia e cria a temporada', (tester) async {
+      Map<String, dynamic>? created;
+      final calls = await pump(tester, 'personal', 'a1', (r) {
+        if (r.url.path.endsWith('/catalog')) return ok(_catalog());
+        if (r.url.path.endsWith('/current')) return ok(_current(canManage: true));
+        if (r.url.path.endsWith('/preview')) return ok(_plan('corrida'));
+        created = jsonDecode(r.body) as Map<String, dynamic>;
+        return ok({..._season(0), 'objective': 'geral', 'events': <Object>[]});
+      });
+      expect(find.text('Escolha a modalidade principal'), findsOneWidget);
+
+      await tester.tap(find.text('Corrida'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      final preview = jsonDecode(calls.lastWhere((r) => r.url.path.endsWith('/preview')).body) as Map<String, dynamic>;
+      expect(preview['ownerId'], 'a1');
+      expect((preview['season'] as Map)['objective'], 'geral');
+      await tester.scrollUntilVisible(find.text('PRÉVIA · AINDA NÃO SALVA'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('PRÉVIA · AINDA NÃO SALVA'));
+      await tester.pump();
+
+      await tester.scrollUntilVisible(find.text('Criar temporada'), -200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Criar temporada'));
+      await tester.pump();
+      await tester.tap(find.text('Criar temporada'));
+      await tester.pump();
+      await tester.pump();
+      expect(((created!['season'] as Map)['modalities'] as List).single['id'], 'corrida');
+      await tester.scrollUntilVisible(find.text('Ajustar temporada'), -200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Ajustar temporada'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('versão velha mostra o conflito e oferece recarregar', (tester) async {
+      await pump(tester, 'personal', 'a1', (r) {
+        if (r.url.path.endsWith('/catalog')) return ok(_catalog());
+        if (r.url.path.endsWith('/current')) return ok(_current(canManage: true, season: _season(1)));
+        if (r.url.path.endsWith('/preview')) return ok(_plan('corrida'));
+        return conflict();
+      });
+      await tester.tap(find.text('Ajustar temporada'));
+      await tester.pump();
+      await tester.scrollUntilVisible(find.text('Intermediário'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Intermediário'));
+      await tester.pump();
+      await tester.tap(find.text('Intermediário'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.scrollUntilVisible(find.text('Salvar alterações'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Salvar alterações'));
+      await tester.pump();
+      await tester.tap(find.text('Salvar alterações'));
+      await tester.pump();
+      await tester.pump();
+      await tester.scrollUntilVisible(find.text('Outra pessoa salvou esta temporada antes de você.'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Outra pessoa salvou esta temporada antes de você.'));
+      await tester.pump();
+      expect(find.text('Recarregar'), findsOneWidget);
+    });
+  });
+}

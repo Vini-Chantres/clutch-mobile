@@ -530,6 +530,9 @@ class _StudentPlansPageState extends State<StudentPlansPage> {
                   label: 'Progressão',
                   onPressed: () => context.go('/pacientes/${widget.studentId}/evolucao/treinos')),
             ],
+            AppButton(
+                label: 'Temporada',
+                onPressed: () => context.go('/${_clinicalReadOnly ? 'pacientes' : 'alunos'}/${widget.studentId}/temporada')),
           ],
         ),
     ];

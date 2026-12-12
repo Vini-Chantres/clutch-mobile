@@ -65,8 +65,8 @@ Future<void> _pumpApp(WidgetTester tester, MemorySessionStore store, MockClient 
 
 void main() {
   group('tabela de rotas', () {
-    test('tem as 69 páginas do Shared, sem caminho repetido', () {
-      expect(kPages, hasLength(69));
+    test('tem as 70 páginas do Shared, sem caminho repetido', () {
+      expect(kPages, hasLength(70));
       final paths = [for (final p in kPages) ...p.paths];
       expect(paths.toSet(), hasLength(paths.length));
       expect(paths.every((p) => p.startsWith('/')), isTrue);

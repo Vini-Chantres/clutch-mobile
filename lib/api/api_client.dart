@@ -67,7 +67,7 @@ class ApiClient {
   /// Mensagem de quando a API responde erro sem corpo legível (403 e 500).
   static const defaultError = 'Operação não permitida.';
 
-  Future<String?>? _refreshing;
+  Future<(String?, bool)>? _refreshing;
 
   /// Envia o pedido montado por [build] — chamado de novo no retry, porque um
   /// `BaseRequest` só pode ser enviado uma vez (isso dispensa o buffer do APP).
@@ -75,10 +75,11 @@ class ApiClient {
     final used = auth.accessToken;
     var response = await _send(build(), used);
     if (response.statusCode == 401 && auth.refreshToken != null) {
-      final token = await _refresh(used);
+      final (token, sessionGone) = await _refresh(used);
       if (token == null) {
-        // Refresh falhou: a sessão não vale mais. Limpa e devolve o 401 original.
-        await auth.clear();
+        // Só a recusa da API encerra a sessão. Sem sinal, API fora ou limite de taxa, o refresh
+        // token continua valendo: devolve o 401 e a próxima chamada tenta de novo.
+        if (sessionGone) await auth.clear();
       } else {
         response = await _send(build(), token);
       }
@@ -93,17 +94,21 @@ class ApiClient {
     return http.Response.fromStream(await _http.send(request).timeout(timeout));
   }
 
-  /// Uma renovação por vez; quem chega durante ela espera o mesmo resultado.
-  Future<String?> _refresh(String? used) => _refreshing ??= _doRefresh(used).whenComplete(() => _refreshing = null);
+  /// Uma renovação por vez; quem chega durante ela espera o mesmo resultado. Devolve o token
+  /// novo, ou nulo e se a API recusou a sessão (400/401) em vez de uma falha passageira.
+  Future<(String?, bool)> _refresh(String? used) =>
+      _refreshing ??= _doRefresh(used).whenComplete(() => _refreshing = null);
 
-  Future<String?> _doRefresh(String? used) async {
+  Future<(String?, bool)> _doRefresh(String? used) async {
     // Outra chamada já renovou depois que esta saiu: reaproveita, sem novo refresh.
     final current = auth.accessToken;
-    if (current != null && current != used) return current;
+    if (current != null && current != used) return (current, false);
     final result = await authApi.refresh(auth.refreshToken);
-    if (!result.isSuccess || result.value == null) return null;
+    if (!result.isSuccess || result.value == null) {
+      return (null, result.statusCode == 400 || result.statusCode == 401);
+    }
     await auth.setSession(result.value!);
-    return result.value!.accessToken;
+    return (result.value!.accessToken, false);
   }
 
   void _notifyPaymentRequired(http.Response response) {

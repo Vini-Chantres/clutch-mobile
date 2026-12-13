@@ -108,7 +108,7 @@ class AuthApi {
     }
 
     // A API responde falhas de auth/validação como { "error": "..." }.
-    return ApiResult.fail(readError(response) ?? fallbackError);
+    return ApiResult.fail(readError(response) ?? fallbackError, statusCode: response.statusCode);
   }
 }
 

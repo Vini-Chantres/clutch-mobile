@@ -13,6 +13,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/brand_mark.dart';
 import '../../widgets/feedback.dart';
 import 'coupon_carousel.dart';
+import 'endurance_today_card.dart';
 import 'home_widgets.dart';
 import 'nutritionist_panel.dart';
 import 'student_panel.dart';
@@ -108,6 +109,8 @@ class _HomePageState extends State<HomePage> {
         else ...[
           // Cupons primeiro: é o bloco que vende, e vale para todos os papéis.
           if (_coupons.isNotEmpty && !showsStudent) CouponCarousel(coupons: _coupons),
+          // Endurance de hoje vale para qualquer papel; some quando todos os do dia foram feitos.
+          if (d?.nextEndurance != null) ...[EnduranceTodayCard(workout: d!.nextEndurance!), const SizedBox(height: AppSpace.x3)],
           // Personal vê o painel do profissional primeiro: é o que ele abre o app para ver.
           if (d?.trainer != null) ...[TrainerPanel(trainer: d!.trainer!), const SizedBox(height: AppSpace.x3)],
           if (d?.nutritionist != null) ...[NutritionistPanel(nutri: d!.nutritionist!), const SizedBox(height: AppSpace.x3)],

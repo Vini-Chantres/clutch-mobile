@@ -19,7 +19,7 @@ List<T> _list<T>(Object? v, T Function(Map<String, dynamic>) f) =>
 
 /// `Dashboard`: a seção do papel vem preenchida; admin e gestor recebem todas nulas.
 class Dashboard {
-  const Dashboard({required this.role, this.student, this.trainer, this.nutritionist});
+  const Dashboard({required this.role, this.student, this.trainer, this.nutritionist, this.nextEndurance});
 
   factory Dashboard.fromJson(Map<String, dynamic> j) => Dashboard(
         role: j['role'] as String,
@@ -28,12 +28,50 @@ class Dashboard {
         nutritionist: j['nutritionist'] == null
             ? null
             : NutritionistDashboard.fromJson(j['nutritionist'] as Map<String, dynamic>),
+        nextEndurance: j['nextEndurance'] == null
+            ? null
+            : NextEnduranceWorkout.fromJson(j['nextEndurance'] as Map<String, dynamic>),
       );
 
   final String role;
   final StudentDashboard? student;
   final TrainerDashboard? trainer;
   final NutritionistDashboard? nutritionist;
+  final NextEnduranceWorkout? nextEndurance;
+}
+
+/// `NextEnduranceWorkout`: o primeiro endurance de hoje ainda por fazer, para qualquer papel.
+/// Feito ou pulado, a API manda o seguinte do dia; sem pendente, vem nulo.
+class NextEnduranceWorkout {
+  const NextEnduranceWorkout({
+    required this.id,
+    required this.name,
+    required this.sport,
+    this.plannedStartTime,
+    this.estimatedDurationSeconds,
+    this.estimatedDistanceMeters,
+    required this.position,
+    required this.totalToday,
+    required this.hasStructure,
+  });
+
+  factory NextEnduranceWorkout.fromJson(Map<String, dynamic> j) => NextEnduranceWorkout(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        sport: j['sport'] as String,
+        plannedStartTime: (j['plannedStartTime'] as String?)?.substring(0, 5), // "HH:mm:ss" → "HH:mm"
+        estimatedDurationSeconds: j['estimatedDurationSeconds'] as int?,
+        estimatedDistanceMeters: j['estimatedDistanceMeters'] as int?,
+        position: j['position'] as int,
+        totalToday: j['totalToday'] as int,
+        hasStructure: j['hasStructure'] as bool? ?? false,
+      );
+
+  final String id, name, sport;
+  final String? plannedStartTime;
+  final int? estimatedDurationSeconds, estimatedDistanceMeters;
+  final int position, totalToday;
+  final bool hasStructure;
 }
 
 class TrainingDay {

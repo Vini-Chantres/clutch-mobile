@@ -102,7 +102,7 @@ const List<AppPage> kPages = [
 
   // F7 — endurance e plano com IA
   AppPage('Endurance', ['/endurance', '/endurance/:tab'], roles: [_s, _p], phase: 7),
-  AppPage('Atividade', ['/endurance/atividades/:id'], roles: [_s, _p], phase: 7),
+  AppPage('Atividade', ['/endurance/atividades/:id'], roles: [_s, _p, _n, _m], phase: 7),
   AppPage('Treino de endurance', ['/endurance/treino/novo', '/endurance/treino/:id', '/endurance/biblioteca/novo', '/endurance/biblioteca/:templateId'], roles: [_s, _p], phase: 7),
   AppPage('Executar treino', ['/endurance/executar/:id'], roles: [_s, _p], phase: 7),
   AppPage('Plano com IA', ['/plano-ia'], roles: [_s], phase: 7),

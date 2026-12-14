@@ -11,6 +11,7 @@ import 'package:clutch/pages/endurance/endurance_connections_tab.dart';
 import 'package:clutch/pages/endurance/endurance_hub.dart';
 import 'package:clutch/pages/endurance/endurance_page.dart';
 import 'package:clutch/pages/endurance/endurance_zones_tab.dart';
+import 'package:clutch/pages/progress/history_page.dart';
 import 'package:clutch/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -232,6 +233,61 @@ void main() {
       final patch = calls.singleWhere((c) => c.method == 'PATCH');
       expect(jsonDecode(patch.body)['rpe'], 8);
       expect(find.text('Salvo.'), findsOneWidget);
+    });
+
+    testWidgets('atividade: etapa por etapa com o planejado e o feito', (tester) async {
+      Map<String, Object?> step(String kind) =>
+          {'type': 'step', 'id': kind, 'kind': kind, 'duration': {'type': 'time', 'value': 600}};
+      await pump(
+        tester,
+        (r) => switch ((r.method, r.url.path)) {
+          ('GET', '/api/endurance/activities/a1') => ok({
+              'summary': _activity('a1', '2026-12-07', scheduled: 'w2'), 'loadMethod': 'pace', 'isOwner': true,
+              'planned': _workout('w2', '2026-12-07', status: 'completed', activity: 'a1'),
+              'laps': [
+                {'index': 0, 'elapsedSeconds': 600, 'movingSeconds': 600, 'distanceMeters': 1500, 'avgSpeed': 2.5, 'avgHeartRate': 141},
+              ],
+              'steps': [
+                {'index': 0, 'step': step('warmup'), 'lapIndex': 0},
+                {'index': 1, 'step': step('cooldown'), 'lapIndex': null},
+              ],
+              'stepsMatched': true,
+            }),
+          ('GET', '/api/endurance/activities/a1/streams') => raw({'t': [0, 600], 'dist': const []}),
+          _ => fail(),
+        },
+        const EnduranceActivityPage(id: 'a1'),
+      );
+      expect(find.text('O que foi feito'), findsOneWidget);
+      expect(find.text('1 de 2 etapas'), findsOneWidget);
+      expect(find.text('Aquecimento'), findsOneWidget);
+      expect(find.text('Não feita'), findsOneWidget);
+      expect(find.textContaining('141'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('atividade: o voltar leva o profissional ao histórico do aluno', () {
+      EnduranceActivityDetail detail(bool owner) => EnduranceActivityDetail.fromJson(
+          jsonDecode(jsonEncode({'summary': _activity('a1', '2026-12-07'), 'isOwner': owner})) as Map<String, dynamic>);
+      expect(backHref(detail(true), 'personal'), '/endurance/atividades');
+      expect(backHref(detail(false), 'personal'), '/alunos/1/historico?tipo=endurance');
+      expect(backHref(detail(false), 'nutritionist'), '/pacientes/1/historico?tipo=endurance');
+      expect(backHref(detail(false), 'manager'), '/inicio');
+    });
+
+    testWidgets('histórico: aba Endurance lista o feito, sem importar', (tester) async {
+      final calls = await pump(
+        tester,
+        (r) => switch ((r.method, r.url.path)) {
+          ('GET', '/api/endurance/activities') => ok({'items': [_activity('a9', '2026-12-07')], 'nextCursor': null}),
+          _ => fail(),
+        },
+        const HistoryPage(ownerId: '7', endurance: true),
+      );
+      expect(find.text('Corrida a9'), findsOneWidget);
+      expect(find.text('Importar FIT'), findsNothing);
+      expect(calls.single.url.queryParameters['ownerId'], '7');
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('percurso curto: avisa que o mapa ficou oculto; sem GPS, nada', (tester) async {

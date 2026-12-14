@@ -708,6 +708,8 @@ class EnduranceActivityDetail {
     required this.hasRawFile,
     required this.isOwner,
     required this.canEdit,
+    this.steps,
+    this.stepsMatched = false,
   });
 
   final EnduranceActivitySummary summary;
@@ -720,6 +722,12 @@ class EnduranceActivityDetail {
   final ScheduledWorkout? planned;
   final EnduranceCompliance? compliance;
   final bool hasRawFile, isOwner, canEdit;
+
+  /// Etapas do planejado (repetições abertas) com a volta feita em cada uma.
+  final List<EnduranceStepResult>? steps;
+
+  /// Falso quando há mais voltas que etapas (volta automática ou manual): sem pareamento.
+  final bool stepsMatched;
 
   factory EnduranceActivityDetail.fromJson(Json j) => EnduranceActivityDetail(
         summary: EnduranceActivitySummary.fromJson(j['summary'] as Json),
@@ -747,7 +755,20 @@ class EnduranceActivityDetail {
         hasRawFile: j['hasRawFile'] as bool? ?? false,
         isOwner: j['isOwner'] as bool? ?? false,
         canEdit: j['canEdit'] as bool? ?? false,
+        steps: j['steps'] == null ? null : jsonList(j['steps'], EnduranceStepResult.fromJson),
+        stepsMatched: j['stepsMatched'] as bool? ?? false,
       );
+}
+
+/// `StepResultResponse`: etapa planejada e o índice da volta feita nela; nulo = não feita.
+class EnduranceStepResult {
+  const EnduranceStepResult(this.index, this.step, this.lapIndex);
+  final int index;
+  final EnduranceWorkoutItem step;
+  final int? lapIndex;
+
+  factory EnduranceStepResult.fromJson(Json j) =>
+      EnduranceStepResult(j['index'] as int, EnduranceWorkoutItem.fromJson(j['step'] as Json), j['lapIndex'] as int?);
 }
 
 class EnduranceActivityPage {

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
+import '../../api/endurance_api.dart';
 import '../../api/season_api.dart';
 import '../../auth/auth_state.dart';
 import '../../season/season_models.dart';
@@ -15,6 +16,8 @@ import '../../widgets/buttons.dart';
 import '../../widgets/confirmation.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/training/perf_parts.dart';
+import '../endurance/endurance_ui.dart' show endNote;
+import '../endurance/free_session_form.dart';
 import '../system_pages.dart';
 import 'season_builder.dart';
 import 'season_follow_up.dart';
@@ -43,7 +46,7 @@ class _SeasonPageState extends State<SeasonPage> {
   SeasonDraft? _draft;
   SeasonPlan? _preview;
   String? _loadError, _saveError, _previewError;
-  bool _busy = false, _previewing = false, _editing = false, _conflict = false;
+  bool _busy = false, _previewing = false, _editing = false, _conflict = false, _freeLogged = false;
   String _view = 'macro';
   SeasonTrainingWeek? _thisWeek;
   SeasonProgress? _progress;
@@ -337,7 +340,23 @@ class _SeasonPageState extends State<SeasonPage> {
         else if (_view == 'treinos' && _applied && !_isStudent)
           SeasonTrainings(api: _api, season: _season!, catalog: cat)
         else if (_isStudent || _view == 'aluno')
-          SeasonStudentView(plan: plan, draft: draft, catalog: cat, week: _studentWeek, applied: _applied, thisWeek: _thisWeek)
+          SeasonStudentView(
+            plan: plan,
+            draft: draft,
+            catalog: cat,
+            week: _studentWeek,
+            applied: _applied,
+            thisWeek: _thisWeek,
+            freeSession: _isStudent
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: AppSpace.x1, children: [
+                    if (_freeLogged) endNote(context, 'Sessão registrada. Ela conta na carga da semana.'),
+                    FreeSessionForm(
+                      api: EnduranceApi(context.read<ApiClient>()),
+                      onSaved: (_) => setState(() => _freeLogged = true),
+                    ),
+                  ])
+                : null,
+          )
         else ...[
           if (_progress != null && ctx.canManage && !_dirty)
             SeasonFollowUp(progress: _progress!, busy: _busy, onDecide: _decideLightWeek, onStartNext: _startNext),

@@ -154,6 +154,7 @@ void main() {
       expect(find.text('HOJE'), findsOneWidget);
       expect(find.text('Iniciar no app'), findsOneWidget);
       expect(find.text('Conectar relógio'), findsOneWidget);
+      expect(find.text('Registrar sessão'), findsNothing);
       expect(find.text('Sem planejado'), findsOneWidget);
       expect(find.text('Adicionar'), findsNWidgets(7));
       expect(tester.takeException(), isNull);
@@ -161,6 +162,57 @@ void main() {
       await tester.tap(find.text('Mês'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('dezembro 2026'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    // Periodização, fase 4 (CA4.1): treino "Outro" (coletivo, luta, raquete) registra minutos + esforço.
+    testWidgets('sessão livre: treino Outro de hoje vira atividade com minutos e esforço', (tester) async {
+      final other = {..._workout('w1', '2026-12-08'), 'sport': 'other', 'name': 'Técnico-tático'};
+      final calls = await pump(
+        tester,
+        (r) => switch (r.url.path) {
+          '/api/endurance/calendar' => ok({
+              'ownerId': '1', 'from': '2026-12-07', 'to': '2026-12-13', 'canEdit': true, 'workouts': [other], 'activities': const [],
+            }),
+          '/api/endurance/scheduled/w1' => ok({
+              ...other,
+              'canEdit': true,
+              'watch': {'connected': false, 'sendEnabled': false, 'inWindow': true},
+              'structure': {'sport': 'other', 'items': const []},
+            }),
+          '/api/endurance/activities/recorded' => ok({'activityId': 'a9', 'duplicate': false, 'linkedScheduledWorkoutId': 'w1'}),
+          _ => fail(),
+        },
+        SingleChildScrollView(child: EnduranceCalendarTab(today: DateTime(2026, 12, 8))),
+      );
+      await tester.tap(find.text('Registrar sessão'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Registrar'));
+      await tester.tap(find.text('Registrar'));
+      await tester.pump();
+      expect(find.textContaining('Informe os minutos'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '75');
+      await tester.ensureVisible(find.text('Registrar'));
+      await tester.tap(find.text('Registrar'));
+      await tester.pump();
+      expect(find.textContaining('Marque o esforço'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('7'));
+      await tester.tap(find.text('7'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Registrar'));
+      await tester.tap(find.text('Registrar'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final sent = calls.singleWhere((r) => r.url.path == '/api/endurance/activities/recorded');
+      final body = jsonDecode(sent.body) as Map<String, dynamic>;
+      expect(
+        [body['scheduledWorkoutId'], body['sport'], body['elapsedSeconds'], body['movingSeconds'], body['rpe'], body['points']],
+        ['w1', 'other', 4500, 4500, 7, const []],
+      );
+      expect(find.text('Sessão registrada. Ela conta na carga da semana.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

@@ -179,7 +179,9 @@ class _SeasonTrainingsState extends State<SeasonTrainings> {
                 'Todas as semanas saem prontas como rascunho. Você aprova a 1ª agora; cada semana seguinte entra '
                 'na sua fila na sexta anterior. Abra a sessão para trocar exercício, mudar séries, blocos e zonas, '
                 'mover de dia ou adiar. O aluno só vê o que você aprovou'
-                '${o.approvalMode == 'auto' ? ' ou o que liberou sozinho' : ''}.',
+                '${o.approvalMode == 'auto' ? ' ou o que liberou sozinho' : ''}. O liberado vai para o aluno: '
+                'musculação no treino de hoje, endurance no calendário e no relógio. Na 1ª musculação liberada, '
+                'o plano de treino atual dele é arquivado (fica no histórico).',
                 style: TextStyle(color: c.textMuted, fontSize: 12.5),
               ),
             ],

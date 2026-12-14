@@ -8,6 +8,7 @@ import '../../api/api_client.dart';
 import '../../api/season_api.dart';
 import '../../auth/auth_state.dart';
 import '../../season/season_models.dart';
+import '../../season/season_progress_models.dart';
 import '../../season/season_training_models.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/buttons.dart';
@@ -16,6 +17,7 @@ import '../../widgets/feedback.dart';
 import '../../widgets/training/perf_parts.dart';
 import '../system_pages.dart';
 import 'season_builder.dart';
+import 'season_follow_up.dart';
 import 'season_trainings.dart';
 import 'season_ui.dart';
 import 'season_views.dart';
@@ -44,6 +46,7 @@ class _SeasonPageState extends State<SeasonPage> {
   bool _busy = false, _previewing = false, _editing = false, _conflict = false;
   String _view = 'macro';
   SeasonTrainingWeek? _thisWeek;
+  SeasonProgress? _progress;
   Timer? _debounce;
   int _generation = 0;
 
@@ -90,6 +93,53 @@ class _SeasonPageState extends State<SeasonPage> {
       _draft = _ctx!.season?.draft ?? (_ctx!.canManage ? _newDraft(_ctx!.isNewStudent) : null);
     });
     await _loadThisWeek();
+    await _loadProgress();
+  }
+
+  /// Feito × planejado, sinal de semana leve e proposta da próxima temporada (fase 3).
+  Future<void> _loadProgress() async {
+    final s = _season;
+    _progress = null;
+    if (s == null) return;
+    final progress = await _api.progress(s.id);
+    if (mounted && progress.isSuccess) setState(() => _progress = progress.value);
+  }
+
+  Future<void> _decideLightWeek(bool accept) async {
+    final s = _season, signal = _progress?.signal;
+    if (s == null || signal == null) return;
+    setState(() {
+      _busy = true;
+      _saveError = null;
+    });
+    final result = await _api.decideLightWeek(s.id, signal.week, accept);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!result.isSuccess) return setState(() => _saveError = result.error);
+    // A semana leve muda o plano (carga e sessões): recarrega a temporada inteira.
+    if (accept) return _reload();
+    setState(() => _progress = result.value);
+  }
+
+  /// Encerra a atual (fica no histórico) e cria a próxima pela proposta, ainda sem gerar os treinos.
+  Future<void> _startNext(SeasonNextProposal next) async {
+    final s = _season, ctx = _ctx;
+    if (s == null || ctx == null) return;
+    final ok = await askConfirmation(
+      context,
+      title: 'Começar a próxima temporada',
+      message: 'A temporada atual é encerrada e fica no histórico. A próxima entra com a proposta; você ajusta e gera os treinos.',
+      confirmLabel: 'Começar',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    final ended = await _api.end(s.id);
+    final created = ended.isSuccess ? await _api.create(ctx.ownerId, next.draft) : null;
+    if (!mounted) return;
+    setState(() => _busy = false);
+    await _reload();
+    if (!mounted) return;
+    setState(() => _saveError = !ended.isSuccess ? ended.error : created != null && !created.isSuccess ? created.error : null);
   }
 
   bool get _applied => _season?.appliedAt != null && !_dirty;
@@ -288,8 +338,11 @@ class _SeasonPageState extends State<SeasonPage> {
           SeasonTrainings(api: _api, season: _season!, catalog: cat)
         else if (_isStudent || _view == 'aluno')
           SeasonStudentView(plan: plan, draft: draft, catalog: cat, week: _studentWeek, applied: _applied, thisWeek: _thisWeek)
-        else
+        else ...[
+          if (_progress != null && ctx.canManage && !_dirty)
+            SeasonFollowUp(progress: _progress!, busy: _busy, onDecide: _decideLightWeek, onStartNext: _startNext),
           SeasonResult(
+            progress: _dirty ? null : _progress,
             plan: plan,
             draft: draft,
             catalog: cat,
@@ -300,6 +353,7 @@ class _SeasonPageState extends State<SeasonPage> {
                 ? 'Prévia das alterações'
                 : 'Temporada ativa · semana ${_season!.currentWeek}',
           ),
+        ],
       ],
     ];
     return ListView(

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../season/season_models.dart';
+import '../../season/season_progress_models.dart';
 import '../../season/season_training_models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
@@ -21,8 +22,11 @@ class SeasonResult extends StatefulWidget {
     required this.catalog,
     required this.studentWasNew,
     required this.eyebrow,
+    this.progress,
   });
 
+  /// Feito × planejado (fase 3). Nulo na prévia: só o planejado.
+  final SeasonProgress? progress;
   final SeasonPlan plan;
   final SeasonDraft draft;
   final SeasonCatalog catalog;
@@ -36,6 +40,9 @@ class SeasonResult extends StatefulWidget {
 class _SeasonResultState extends State<SeasonResult> {
   String? _filter;
   int _selected = 0;
+  bool _real = false;
+
+  bool get _isReal => _real && widget.progress != null;
 
   SeasonPlan get _p => widget.plan;
   SeasonCatalog get _cat => widget.catalog;
@@ -122,16 +129,21 @@ class _SeasonResultState extends State<SeasonResult> {
           ],
         ),
         PerfCard(
-          eyebrow: 'Planejado',
+          eyebrow: _isReal ? 'Feito × planejado' : 'Planejado',
           title: const Text('Carga semanal da temporada'),
-          trailing: _mods.length > 1
+          trailing: widget.progress != null || _mods.length > 1
               ? Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    PerfChip(label: 'Todas', selected: _filter == null, onTap: () => setState(() => _filter = null)),
-                    for (final m in _mods)
-                      PerfChip(label: _cat.name(m.id), selected: _filter == m.id, onTap: () => setState(() => _filter = m.id)),
+                    if (widget.progress != null)
+                      PerfSegmented<bool>(
+                        label: 'Fonte',
+                        options: const [(false, 'Planejado'), (true, 'Feito × planejado')],
+                        value: _isReal,
+                        onChanged: (v) => setState(() => _real = v),
+                      ),
+                    if (_mods.length > 1 && !_isReal) ..._chips(),
                   ],
                 )
               : null,
@@ -139,11 +151,13 @@ class _SeasonResultState extends State<SeasonResult> {
             Wrap(
               spacing: 16,
               runSpacing: 6,
-              children: [
-                for (final (i, m) in _mods.indexed)
-                  if (_filter == null || _filter == m.id) _legend(context, modalityColor(c, i), _cat.name(m.id)),
-                _legend(context, c.accent.withValues(alpha: .45), 'Semana leve'),
-              ],
+              children: _isReal
+                  ? [_legend(context, c.accent, 'Feito'), _legend(context, Colors.transparent, 'Planejado', outline: c.textMuted)]
+                  : [
+                      for (final (i, m) in _mods.indexed)
+                        if (_filter == null || _filter == m.id) _legend(context, modalityColor(c, i), _cat.name(m.id)),
+                      _legend(context, c.accent.withValues(alpha: .45), 'Semana leve'),
+                    ],
             ),
             _Chart(
               plan: _p,
@@ -151,9 +165,12 @@ class _SeasonResultState extends State<SeasonResult> {
               filter: _filter,
               load: _load,
               selected: _selected,
+              progress: _isReal ? widget.progress : null,
               onSelect: (w) => setState(() => _selected = _mesoOf(w)),
               onPhase: (i) => setState(() => _selected = i),
             ),
+            if (_isReal) ..._realCaption(context),
+            if (!_isReal)
             Text.rich(
               TextSpan(
                 style: TextStyle(color: c.textMuted, fontSize: 13),
@@ -283,14 +300,63 @@ class _SeasonResultState extends State<SeasonResult> {
     );
   }
 
-  Widget _legend(BuildContext context, Color color, String text) => Row(
+  Widget _legend(BuildContext context, Color color, String text, {Color? outline}) => Row(
     mainAxisSize: MainAxisSize.min,
     spacing: 6,
     children: [
-      swatch(color),
+      outline == null
+          ? swatch(color)
+          : Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(border: Border.all(color: outline), borderRadius: BorderRadius.circular(2)),
+            ),
       Text(text, style: TextStyle(color: context.colors.textMuted, fontSize: 12)),
     ],
   );
+
+  List<Widget> _chips() => [
+    PerfChip(label: 'Todas', selected: _filter == null, onTap: () => setState(() => _filter = null)),
+    for (final m in _mods) PerfChip(label: _cat.name(m.id), selected: _filter == m.id, onTap: () => setState(() => _filter = m.id)),
+  ];
+
+  /// Legenda do feito: como se calcula e as semanas com treino sem esforço (fora da soma, não zero).
+  List<Widget> _realCaption(BuildContext context) {
+    final c = context.colors;
+    final missing = widget.progress!.weeks.where((w) => w.withoutEffort > 0).toList();
+    return [
+      Text.rich(
+        TextSpan(
+          style: TextStyle(color: c.textMuted, fontSize: 13),
+          children: [
+            TextSpan(text: 'Fig. 1', style: mono(context, size: 13, weight: FontWeight.w600, color: c.sand)),
+            const TextSpan(
+              text: ' · Carga feita por semana, com o contorno da planejada. Feito = esforço (0–10) × minutos de cada treino '
+                  'registrado, de musculação e de endurance, somados por semana.',
+            ),
+          ],
+        ),
+      ),
+      if (missing.isNotEmpty)
+        Text.rich(
+          TextSpan(
+            style: TextStyle(color: c.textMuted, fontSize: 12.5),
+            children: [
+              TextSpan(text: 'Sem esforço informado', style: TextStyle(color: c.text, fontWeight: FontWeight.w600)),
+              const TextSpan(text: ' · fora da soma: '),
+              for (final (i, w) in missing.indexed) ...[
+                if (i > 0) const TextSpan(text: ' · '),
+                const TextSpan(text: 'semana '),
+                TextSpan(text: '${w.week}', style: mono(context, size: 12.5, color: c.textMuted)),
+                const TextSpan(text: ' ('),
+                TextSpan(text: '${w.withoutEffort}', style: mono(context, size: 12.5, color: c.textMuted)),
+                TextSpan(text: w.withoutEffort == 1 ? ' treino)' : ' treinos)'),
+              ],
+            ],
+          ),
+        ),
+    ];
+  }
 }
 
 Widget _why(BuildContext context, String text, String source) {
@@ -362,20 +428,34 @@ class _Chart extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.onPhase,
+    this.progress,
   });
   final SeasonPlan plan;
   final List<SeasonModality> mods;
   final String? filter;
   final int Function(SeasonWeek) load;
   final int selected;
+
+  /// Com progresso, desenha a feita sólida dentro do contorno da planejada.
+  final SeasonProgress? progress;
   final ValueChanged<int> onSelect, onPhase;
 
   static const _w = 44.0, _h = 200.0;
 
+  String _label(SeasonWeek w, SeasonWeekProgress? p) {
+    if (progress == null) return 'Semana ${w.index}: ${load(w)} UA';
+    if (p?.done == null) return 'Semana ${w.index}: planejado ${p?.planned ?? w.load} UA, ainda não começou';
+    return 'Semana ${w.index}: feito ${p!.done} de ${p.planned} UA${p.withoutEffort > 0 ? ', ${p.withoutEffort} sem esforço' : ''}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final peak = plan.weeks.fold(0, (m, w) => math.max(m, load(w)));
+    final real = progress;
+    SeasonWeekProgress? done(int week) => real?.weeks.where((x) => x.week == week).firstOrNull;
+    final peak = real != null
+        ? real.weeks.fold(0, (m, w) => math.max(m, math.max(w.planned, w.done ?? 0)))
+        : plan.weeks.fold(0, (m, w) => math.max(m, load(w)));
     final step = [100, 200, 250, 500, 1000, 2000, 2500, 5000].firstWhere((s) => s * 4 >= peak, orElse: () => 10000);
     final max = step * 4;
     final sel = plan.mesocycles.isEmpty ? null : plan.mesocycles[math.min(selected, plan.mesocycles.length - 1)];
@@ -393,7 +473,7 @@ class _Chart extends StatelessWidget {
                 for (final w in plan.weeks)
                   Semantics(
                     button: true,
-                    label: 'Semana ${w.index}: ${load(w)} UA',
+                    label: _label(w, done(w.index)),
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: () => onSelect(w.index),
@@ -423,10 +503,16 @@ class _Chart extends StatelessWidget {
                                   ),
                                 ),
                               Text(
-                                _int(load(w)),
+                                real == null ? _int(load(w)) : done(w.index)?.done == null ? '—' : _int(done(w.index)!.done!),
                                 style: mono(context, size: 9.5, weight: FontWeight.w600, color: c.textMuted),
                               ),
                               const SizedBox(height: 3),
+                              if (real != null)
+                                _RealBar(
+                                  planned: max == 0 ? 0 : (done(w.index)?.planned ?? 0) * _h / max,
+                                  done: max == 0 ? 0 : (done(w.index)?.done ?? 0) * _h / max,
+                                )
+                              else
                               ClipRRect(
                                 borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                                 child: Column(
@@ -868,6 +954,42 @@ class SeasonStudentView extends StatelessWidget {
             ),
         ]),
       ],
+    );
+  }
+}
+
+/// Barra do feito (terracota) dentro do contorno da planejada.
+class _RealBar extends StatelessWidget {
+  const _RealBar({required this.planned, required this.done});
+  final double planned, done;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return SizedBox(
+      width: 26,
+      height: math.max(planned, done),
+      child: Stack(
+        alignment: Alignment.bottomCenter,
+        children: [
+          Container(
+            height: planned,
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: c.textMuted),
+                left: BorderSide(color: c.textMuted),
+                right: BorderSide(color: c.textMuted),
+              ),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+            ),
+          ),
+          Container(
+            width: 16,
+            height: done,
+            decoration: BoxDecoration(color: c.accent, borderRadius: const BorderRadius.vertical(top: Radius.circular(4))),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../season/season_models.dart';
+import '../../season/season_training_models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/training/perf_parts.dart';
@@ -566,7 +567,16 @@ class _Detail extends StatelessWidget {
 
 /// A temporada como o aluno vê: quanto falta, em que fase está, o que vem depois.
 class SeasonStudentView extends StatelessWidget {
-  const SeasonStudentView({super.key, required this.plan, required this.draft, required this.catalog, required this.week, this.today});
+  const SeasonStudentView({
+    super.key,
+    required this.plan,
+    required this.draft,
+    required this.catalog,
+    required this.week,
+    this.today,
+    this.applied = false,
+    this.thisWeek,
+  });
 
   final SeasonPlan plan;
   final SeasonDraft draft;
@@ -575,6 +585,10 @@ class SeasonStudentView extends StatelessWidget {
   /// 0 = ainda não começou; além do fim = encerrada.
   final int week;
   final DateTime? today;
+
+  /// Treinos gerados (fase 2): mostra "Esta semana" com o que o personal liberou.
+  final bool applied;
+  final SeasonTrainingWeek? thisWeek;
 
   @override
   Widget build(BuildContext context) {
@@ -734,6 +748,44 @@ class SeasonStudentView extends StatelessWidget {
                   ],
                 ),
               ),
+          ]),
+        if (applied)
+          hero([
+            Text('Esta semana', style: h3),
+            if (thisWeek == null || thisWeek!.sessions.isEmpty)
+              Text('Os treinos aparecem aqui quando seu personal aprovar.', style: small)
+            else
+              for (final s in thisWeek!.sessions)
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.x1),
+                  decoration: BoxDecoration(border: Border(top: BorderSide(color: c.border))),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: AppSpace.x1,
+                    children: [
+                      Padding(padding: const EdgeInsets.only(top: 4), child: swatch(modalityColor(c, s.modalityIndex))),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${seasonWeekDays[s.day % 7]} · ${s.title}',
+                                style: TextStyle(color: c.text, fontSize: 13, fontWeight: FontWeight.w700)),
+                            Text(s.released ? seasonSummary(s.exercises, s.blocks) : 'seu personal está ajustando', style: small),
+                            if (s.released && s.note != null) Text('“${s.note}”', style: small),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpace.x1, vertical: 2),
+                        decoration: BoxDecoration(color: c.raise, borderRadius: BorderRadius.circular(AppRadius.pill)),
+                        child: Row(mainAxisSize: MainAxisSize.min, spacing: 4, children: [
+                          Container(width: 6, height: 6, decoration: BoxDecoration(color: s.released ? c.good : c.above, shape: BoxShape.circle)),
+                          Text(s.released ? 'PRONTO' : 'EM PREPARO', style: mono(context, size: 10, weight: FontWeight.w600, color: c.sand)),
+                        ]),
+                      ),
+                    ],
+                  ),
+                ),
           ]),
         if (next != null)
           hero([

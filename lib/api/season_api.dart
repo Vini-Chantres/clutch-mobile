@@ -1,5 +1,6 @@
 import '../season/season_models.dart';
-import '../training/training_models.dart' show Json;
+import '../season/season_training_models.dart';
+import '../training/training_models.dart' show Json, jsonList;
 import 'api_client.dart';
 import 'api_result.dart';
 
@@ -23,6 +24,36 @@ class SeasonApi {
 
   Future<ApiResult<SeasonInfo>> update(String id, int version, SeasonDraft draft) => _api.call('PUT', '$_base/$id',
       body: {'version': version, 'season': draft.toJson()}, parse: (d) => SeasonInfo.fromJson(d as Json));
+
+  // ── Fase 2: treinos ──
+
+  Future<ApiResult<SeasonTrainingOverview>> trainings(String id) =>
+      _api.call('GET', '$_base/$id/trainings', parse: (d) => SeasonTrainingOverview.fromJson(d as Json));
+
+  Future<ApiResult<SeasonTrainingWeek>> week(String id, int week) =>
+      _api.call('GET', '$_base/$id/trainings/weeks/$week', parse: (d) => SeasonTrainingWeek.fromJson(d as Json));
+
+  Future<ApiResult<SeasonTrainingOverview>> apply(String id) =>
+      _api.call('POST', '$_base/$id/trainings', parse: (d) => SeasonTrainingOverview.fromJson(d as Json));
+
+  Future<ApiResult<SeasonTrainingOverview>> approvalMode(String id, String mode) => _api.call('PUT', '$_base/$id/trainings/approval',
+      body: {'mode': mode}, parse: (d) => SeasonTrainingOverview.fromJson(d as Json));
+
+  /// action: save, approve ou skip. day 0 = segunda da semana da sessão; 7–13 = semana seguinte.
+  Future<ApiResult<SeasonTrainingWeek>> saveSession(String id, Json request) =>
+      _api.call('PUT', '$_base/$id/trainings/sessions', body: request, parse: (d) => SeasonTrainingWeek.fromJson(d as Json));
+
+  Future<ApiResult<SeasonTrainingWeek>> resetSession(String id, String key) => _api.call('POST', '$_base/$id/trainings/sessions/reset',
+      body: {'key': key}, parse: (d) => SeasonTrainingWeek.fromJson(d as Json));
+
+  Future<ApiResult<SeasonTrainingWeek>> approveWeek(String id, int week) =>
+      _api.call('POST', '$_base/$id/trainings/weeks/$week/approve', parse: (d) => SeasonTrainingWeek.fromJson(d as Json));
+
+  Future<ApiResult<SeasonTrainingWeek>> regenerateWeek(String id, int week) =>
+      _api.call('POST', '$_base/$id/trainings/weeks/$week/regenerate', parse: (d) => SeasonTrainingWeek.fromJson(d as Json));
+
+  Future<ApiResult<List<SeasonExerciseOption>>> exerciseOptions(String pattern) => _api.call('GET',
+      '$_base/exercise-options?pattern=${Uri.encodeQueryComponent(pattern)}', parse: (d) => jsonList(d, SeasonExerciseOption.fromJson));
 
   Future<ApiResult<SeasonInfo>> end(String id) => _api.call('POST', '$_base/$id/end', parse: (d) => SeasonInfo.fromJson(d as Json));
 }

@@ -85,6 +85,7 @@ const List<AppPage> kPages = [
   AppPage('Meus alunos', ['/alunos'], roles: [_p], phase: 3),
   AppPage('Atividades dos alunos', ['/atividades'], roles: [_p], phase: 3),
   AppPage('Treinos do aluno', ['/alunos/:studentId/treinos', '/pacientes/:studentId/treinos'], roles: [_p, _n], phase: 3),
+  AppPage('Temporada', ['/temporada', '/alunos/:studentId/temporada', '/pacientes/:studentId/temporada'], roles: [_s, _p, _n, _m], phase: 3),
 
   // F4 — dieta
   AppPage('Dieta', ['/dieta', '/alunos/:ownerId/dieta', '/pacientes/:ownerId/dieta', '/admin/users/:ownerId/dieta'], roles: [_s, _p, _n, _a], phase: 4),

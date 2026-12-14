@@ -26,6 +26,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.below,
     required this.above,
     required this.good,
+    required this.cool,
     required this.sidebarBg,
     required this.sidebarText,
     required this.topbarBg,
@@ -47,6 +48,9 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color text, textMuted, textFaint, sand, border, grid;
   final Color accent, accentHover, accentSoft, band, bandLine, onAccent;
   final Color below, above, good;
+
+  /// `--cool`: fase de polimento e 3ª modalidade da temporada.
+  final Color cool;
   final Color sidebarBg, sidebarText, topbarBg, focusRing;
   final Color danger, dangerBg, dangerText, successBg, successText, warningBg, warningText;
 
@@ -85,6 +89,7 @@ class AppColors extends ThemeExtension<AppColors> {
     below: Color(0xFFA8998A),
     above: Color(0xFFB9773F),
     good: Color(0xFF4F7D3C),
+    cool: Color(0xFF4D7F96),
     sidebarBg: Color(0xFF2F2926),
     sidebarText: Color(0xFFECE2D6),
     topbarBg: Color(0xFF262120),
@@ -124,6 +129,7 @@ class AppColors extends ThemeExtension<AppColors> {
     below: Color(0xFF6F625A),
     above: Color(0xFFD9A67A),
     good: Color(0xFF8FB07A),
+    cool: Color(0xFF8FB3C4),
     sidebarBg: Color(0xFF2F2926),
     sidebarText: Color(0xFFECE2D6),
     topbarBg: Color(0xFF262120),

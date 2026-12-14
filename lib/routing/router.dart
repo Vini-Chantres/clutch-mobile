@@ -32,6 +32,7 @@ import '../pages/professionals/screens.dart';
 import '../pages/profile/screens.dart';
 import '../pages/requests/screens.dart';
 import '../pages/schedule/screens.dart';
+import '../pages/season/screens.dart';
 import '../pages/legal/legal_block.dart';
 import '../pages/system_pages.dart';
 import '../pages/admin/catalog/screens.dart';
@@ -70,6 +71,7 @@ final Map<String, Widget Function(GoRouterState state)> kScreens = {
   ...professionalsScreens,
   ...trainScreens,
   ...plansScreens,
+  ...seasonScreens,
   ...progressScreens,
   ...planBuilderScreens,
   ...dietScreens,

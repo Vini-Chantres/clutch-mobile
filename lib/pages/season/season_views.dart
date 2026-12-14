@@ -662,6 +662,7 @@ class SeasonStudentView extends StatelessWidget {
     this.today,
     this.applied = false,
     this.thisWeek,
+    this.freeSession,
   });
 
   final SeasonPlan plan;
@@ -675,6 +676,13 @@ class SeasonStudentView extends StatelessWidget {
   /// Treinos gerados (fase 2): mostra "Esta semana" com o que o personal liberou.
   final bool applied;
   final SeasonTrainingWeek? thisWeek;
+
+  /// Sessão livre (CA4.1), só para o próprio aluno: aparece quando a temporada tem coletivo, luta,
+  /// raquete, misto ou saúde (a sessão dessas modalidades é registrada com minutos + esforço).
+  final Widget? freeSession;
+
+  bool get _hasFreeModality =>
+      draft.modalities.any((m) => !const {null, 'end', 'estet', 'forca'}.contains(catalog.find(m.id)?.family));
 
   @override
   Widget build(BuildContext context) {
@@ -872,6 +880,10 @@ class SeasonStudentView extends StatelessWidget {
                     ],
                   ),
                 ),
+            if (freeSession != null && _hasFreeModality) ...[
+              Text('Jogo, luta ou aula fora do plano? Registre os minutos e o esforço: conta na carga da semana.', style: small),
+              freeSession!,
+            ],
           ]),
         if (next != null)
           hero([

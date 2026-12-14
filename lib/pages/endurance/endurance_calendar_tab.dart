@@ -21,6 +21,7 @@ import '../../widgets/surfaces.dart';
 import '../../widgets/training/perf_parts.dart';
 import '../plan_builder/builder_parts.dart' show AiBadge;
 import 'endurance_ui.dart';
+import 'free_session_form.dart';
 
 const _weekDays = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
@@ -345,7 +346,17 @@ class _EnduranceCalendarTabState extends State<EnduranceCalendarTab> {
         _big3(context, today.estimatedDurationSeconds, today.estimatedDistanceMeters, today.estimatedLoad),
         EnduranceProfile(bars: today.profile, large: true),
         if (detail != null && detail.id == today.id)
-          WatchActions(workout: detail, busy: _busy, onSend: () => _sendToWatch(detail.id), go: (href) => context.go(href)),
+          WatchActions(
+            workout: detail,
+            busy: _busy,
+            onSend: () => _sendToWatch(detail.id),
+            go: (href) => context.go(href),
+            api: _api,
+            onFreeSaved: (_) {
+              setState(() => _note = 'Sessão registrada. Ela conta na carga da semana.');
+              _load();
+            },
+          ),
         if (_note != null) endNote(context, _note!),
       ],
     );
@@ -503,12 +514,16 @@ Widget _big3(BuildContext context, int? seconds, int? meters, double? load) => E
 /// `WatchActions`: dono de um treino planejado — executar no app e levar ao relógio. Sem relógio
 /// conectado, o caminho é conectar (o download do FIT saiu da tela em 03/12/2026).
 class WatchActions extends StatelessWidget {
-  const WatchActions({super.key, required this.workout, required this.busy, required this.onSend, required this.go});
+  const WatchActions({super.key, required this.workout, required this.busy, required this.onSend, required this.go, this.api, this.onFreeSaved});
 
   final ScheduledWorkout workout;
   final bool busy;
   final VoidCallback onSend;
   final ValueChanged<String> go;
+
+  /// Sessão livre (CA4.1): treino "Outro" de hoje ou de antes é registrado com minutos + esforço.
+  final EnduranceApi? api;
+  final ValueChanged<String>? onFreeSaved;
 
   static String text(ScheduledWorkout w, EnduranceWatch watch, [DateTime? now]) {
     final n = now ?? DateTime.now();
@@ -554,6 +569,8 @@ class WatchActions extends StatelessWidget {
               Expanded(child: Text(text(workout, watch), style: TextStyle(color: color, fontSize: 13))),
             ]),
           ),
+        if (api != null && onFreeSaved != null && workout.sport == 'other' && !workout.date.isAfter(DateTime.now()))
+          FreeSessionForm(api: api!, workout: workout, onSaved: onFreeSaved!),
       ],
     );
   }
@@ -622,6 +639,17 @@ class _WorkoutDrawerState extends State<_WorkoutDrawer> {
     await widget.onChanged();
   }
 
+  /// A gaveta passa a mostrar a atividade ligada.
+  Future<void> _freeSaved(String _) async {
+    final fresh = await widget.api.getScheduled(_w.id);
+    if (!mounted) return;
+    setState(() {
+      if (fresh.isSuccess) _w = fresh.value!;
+      _note = 'Sessão registrada. Ela conta na carga da semana.';
+    });
+    await widget.onChanged();
+  }
+
   Future<void> _send() async {
     setState(() => _busy = true);
     final result = await widget.api.sendToWatch(_w.id);
@@ -671,7 +699,7 @@ class _WorkoutDrawerState extends State<_WorkoutDrawer> {
             ),
           )
         else
-          WatchActions(workout: w, busy: _busy, onSend: _send, go: go),
+          WatchActions(workout: w, busy: _busy, onSend: _send, go: go, api: widget.api, onFreeSaved: _freeSaved),
         if (_note != null) endNote(context, _note!),
         if (w.canEdit)
           Container(

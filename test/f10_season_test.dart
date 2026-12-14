@@ -528,6 +528,31 @@ void main() {
       expect(find.text('seu personal está ajustando'), findsOneWidget);
       expect(find.text('PRONTO'), findsOneWidget);
       expect(find.text('EM PREPARO'), findsOneWidget);
+      expect(find.text('Registrar sessão livre'), findsNothing);
+    });
+
+    // Fase 4 (CA4.1): luta, coletivo ou raquete na temporada → o aluno registra a sessão livre.
+    testWidgets('aluno com luta na temporada pode registrar sessão livre', (tester) async {
+      final catalog = _catalog();
+      catalog['modalities'] = [
+        ...(catalog['modalities'] as List),
+        {'id': 'jiu', 'name': 'Jiu-jitsu', 'category': 'comb', 'family': 'comb', 'events': ['Campeonato'], 'available': true,
+          'objectives': [{'id': 'camp', 'name': 'Competição'}], 'needsEventFor': true},
+      ];
+      final season = {..._season(1), 'appliedAt': '2026-12-12T10:00:00Z'};
+      season['modalities'] = [
+        ...(season['modalities'] as List),
+        {'id': 'jiu', 'principal': false, 'experience': 'int', 'sessions': 2, 'minutes': 60},
+      ];
+      await pump(tester, 'student', null, (r) {
+        final path = r.url.path;
+        if (path.endsWith('/catalog')) return ok(catalog);
+        if (path.endsWith('/current')) return ok(_current(canManage: false, season: season));
+        return ok(_week(student: true));
+      });
+      await show(tester, 'Esta semana');
+      expect(find.text('Registrar sessão livre'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('versão velha mostra o conflito e oferece recarregar', (tester) async {

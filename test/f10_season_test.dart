@@ -556,5 +556,115 @@ void main() {
       await tester.pump();
       expect(find.text('Recarregar'), findsOneWidget);
     });
+
+    // ── Fase 3: acompanhamento ──
+
+    Map<String, Object?> progress({Map<String, Object?>? signal, Map<String, Object?>? next}) => {
+      'seasonId': 's1',
+      'currentWeek': 2,
+      'canManage': true,
+      'weeks': [
+        {'week': 1, 'start': _d(_today), 'planned': 700, 'done': 450, 'trainings': 3, 'withoutEffort': 1},
+        {'week': 2, 'start': _d(_today), 'planned': 800, 'done': 120, 'trainings': 1, 'withoutEffort': 0},
+        {'week': 3, 'start': _d(_today), 'planned': 900, 'done': null, 'trainings': 0, 'withoutEffort': 0},
+      ],
+      'signal': signal,
+      'next': next,
+    };
+
+    testWidgets('personal vê feito × planejado e os treinos sem esforço à parte', (tester) async {
+      await pump(tester, 'personal', 'a1', (r) {
+        final path = r.url.path;
+        if (path.endsWith('/catalog')) return ok(_catalog());
+        if (path.endsWith('/progress')) return ok(progress());
+        return ok(_current(canManage: true, season: _season(2)));
+      });
+      await show(tester, 'Feito × planejado');
+      await tester.tap(find.text('Feito × planejado'));
+      await tester.pump();
+      Finder label(String text) => find.byWidgetPredicate((w) => w is Semantics && w.properties.label == text);
+      expect(label('Semana 1: feito 450 de 700 UA, 1 sem esforço'), findsOneWidget);
+      expect(label('Semana 3: planejado 900 UA, ainda não começou'), findsOneWidget);
+      expect(find.textContaining('Sem esforço informado', findRichText: true), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('personal aceita o sinal de semana leve', (tester) async {
+      Map<String, Object?>? decided;
+      await pump(tester, 'personal', 'a1', (r) {
+        final path = r.url.path;
+        if (path.endsWith('/catalog')) return ok(_catalog());
+        if (path.endsWith('/light-weeks')) {
+          decided = jsonDecode(r.body) as Map<String, Object?>;
+          return ok(progress());
+        }
+        if (path.endsWith('/progress')) {
+          return ok(progress(signal: {'week': 3, 'start': _d(_today), 'reasons': ['Esforço 9 e 10 nos 2 últimos treinos.']}));
+        }
+        return ok(_current(canManage: true, season: _season(2)));
+      });
+      expect(find.text('• Esforço 9 e 10 nos 2 últimos treinos.'), findsOneWidget);
+      await show(tester, 'Deixar leve');
+      await tester.tap(find.text('Deixar leve'));
+      await tester.pump();
+      await tester.pump();
+      expect(decided, {'week': 3, 'accept': true});
+    });
+
+    testWidgets('proposta da próxima temporada mostra o antes × depois e começa a próxima', (tester) async {
+      var ended = false;
+      Map<String, Object?>? created;
+      final season = _season(3);
+      final draft = {...season, 'startDate': _d(_today.add(const Duration(days: 28)))};
+      await pump(tester, 'personal', 'a1', (r) {
+        final path = r.url.path;
+        if (path.endsWith('/catalog')) return ok(_catalog());
+        if (path.endsWith('/progress')) {
+          return ok(progress(next: {
+            'draft': {'ownerId': 'a1', 'season': draft},
+            'plan': _plan('corrida'),
+            'beforeAt': '2026-10-01T12:00:00Z',
+            'afterAt': '2026-12-10T12:00:00Z',
+            'compare': [
+              {'label': 'Peso', 'unit': 'kg', 'before': 80, 'after': 77.5},
+              {'label': 'Cintura', 'unit': 'cm', 'before': 90, 'after': null},
+            ],
+          }));
+        }
+        if (path.endsWith('/end')) {
+          ended = true;
+          return ok(season);
+        }
+        if (r.method == 'POST' && path.endsWith('/seasons')) {
+          created = jsonDecode(r.body) as Map<String, Object?>;
+          return ok(season);
+        }
+        return ok(_current(canManage: true, season: season));
+      });
+      await show(tester, 'Proposta da próxima temporada');
+      expect(find.textContaining('−2,5', findRichText: true), findsOneWidget);
+      await show(tester, 'Começar a próxima temporada');
+      await tester.tap(find.text('Começar a próxima temporada'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Começar'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(ended, isTrue);
+      expect((created!['season'] as Map)['startDate'], _d(_today.add(const Duration(days: 28))));
+    });
+
+    testWidgets('nutricionista não vê sinal nem proposta', (tester) async {
+      await pump(tester, 'nutritionist', 'a1', (r) {
+        final path = r.url.path;
+        if (path.endsWith('/catalog')) return ok(_catalog());
+        if (path.endsWith('/progress')) {
+          return ok({...progress(signal: {'week': 3, 'start': _d(_today), 'reasons': ['x']}), 'canManage': false});
+        }
+        return ok(_current(canManage: false, season: _season(2)));
+      });
+      expect(find.text('Sinal de semana leve'.toUpperCase()), findsNothing);
+      expect(find.text('Deixar leve'), findsNothing);
+    });
   });
 }

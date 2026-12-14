@@ -1,4 +1,5 @@
 import '../season/season_models.dart';
+import '../season/season_progress_models.dart';
 import '../season/season_training_models.dart';
 import '../training/training_models.dart' show Json, jsonList;
 import 'api_client.dart';
@@ -54,6 +55,12 @@ class SeasonApi {
 
   Future<ApiResult<List<SeasonExerciseOption>>> exerciseOptions(String pattern) => _api.call('GET',
       '$_base/exercise-options?pattern=${Uri.encodeQueryComponent(pattern)}', parse: (d) => jsonList(d, SeasonExerciseOption.fromJson));
+
+  Future<ApiResult<SeasonProgress>> progress(String id) =>
+      _api.call('GET', '$_base/$id/progress', parse: (d) => SeasonProgress.fromJson(d as Json));
+
+  Future<ApiResult<SeasonProgress>> decideLightWeek(String id, int week, bool accept) => _api.call('POST', '$_base/$id/light-weeks',
+      body: {'week': week, 'accept': accept}, parse: (d) => SeasonProgress.fromJson(d as Json));
 
   Future<ApiResult<SeasonInfo>> end(String id) => _api.call('POST', '$_base/$id/end', parse: (d) => SeasonInfo.fromJson(d as Json));
 }

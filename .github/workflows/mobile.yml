@@ -1,0 +1,109 @@
+name: Mobile
+
+# - PR para dev: analyze + testes.
+# - push em main e manual: também gera o .aab assinado para a Play Store (artefato do run).
+# Runner: como no APP, sem a variável RUNNER_LABELS roda no GitHub (ubuntu-24.04); com
+# RUNNER_LABELS = ["self-hosted","Linux","X64","pc"] roda no runner próprio. Passo a passo em docs/LOJAS.md.
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Analyze e testes
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '"ubuntu-24.04"') }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  android:
+    name: Android Release (.aab)
+    needs: test
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ${{ fromJSON(vars.RUNNER_LABELS || '"ubuntu-24.04"') }}
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # O runner próprio não tem Android SDK; no GitHub já vem instalado e o passo só confere.
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      # Sem a chave de upload o build falha: um .aab assinado com a chave de debug não sobe na loja.
+      - name: Chave de upload
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Configure os secrets ANDROID_UPLOAD_* (docs/LOJAS.md)."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/upload.jks
+          {
+            echo "storeFile=upload.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+
+      - name: Build
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL || 'https://api.clutch.app.br' }}
+        run: >-
+          flutter build appbundle --release
+          --dart-define=API_BASE_URL=$API_BASE_URL
+          --build-number=${{ github.run_number }}
+
+      - name: Apagar a chave
+        if: always()
+        run: rm -f android/upload.jks android/key.properties
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clutch-${{ github.run_number }}.aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 14

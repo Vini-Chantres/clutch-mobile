@@ -32,7 +32,7 @@ const _consentText =
 
 /// O que falta em cada fase (rodapé do `PlanoIa.razor`). `null` = pode seguir. Fora da tela
 /// para o teste poder conferir as regras.
-String? aiPlanMissing(int step, AiPlanAnswers a, List<bool?> parq, {required bool needsSex, required int quotaLeft, required bool consent}) {
+String? aiPlanMissing(int step, AiPlanAnswers a, List<bool?> parq, {required bool needsSex, required AiPlanAvailability availability, required bool consent}) {
   final strengthDays = a.wantsStrength || !a.wantsEndurance;
   final blocked = parq.any((x) => x == true) || a.healthBlocked;
   switch (step) {
@@ -68,7 +68,9 @@ String? aiPlanMissing(int step, AiPlanAnswers a, List<bool?> parq, {required boo
       if (a.dietRestriction == null) return 'Informe a restrição alimentar';
       if (a.budget == null) return 'Escolha o orçamento';
     case 6:
-      if (a.quotaUnits > quotaLeft) return 'Restam $quotaLeft itens no mês: peça menos';
+      if (availability.itemOverLimit(a) case final item?) {
+        return 'Você já usou as ${availability.monthlyLimit} gerações de $item do mês';
+      }
       if (!consent) return 'Autorize o envio para gerar';
   }
   return null;
@@ -117,10 +119,9 @@ class _PlanoIaPageState extends State<PlanoIaPage> {
   Timer? _poll;
 
   AiPlanAvailability get _av => _draft!.availability;
-  int get _quotaLeft => math.max(0, _av.monthlyLimit - _av.usedThisMonth);
   bool get _needsSex => _a.wantsDiet && _draft!.prefill.sex == null;
   bool get _blocked => _parq.any((x) => x == true) || _a.healthBlocked;
-  String? get _missing => aiPlanMissing(_step, _a, _parq, needsSex: _needsSex, quotaLeft: _quotaLeft, consent: _consent);
+  String? get _missing => aiPlanMissing(_step, _a, _parq, needsSex: _needsSex, availability: _av, consent: _consent);
 
   @override
   void initState() {
@@ -473,10 +474,10 @@ class _PlanoIaPageState extends State<PlanoIaPage> {
       return view('Chegando em breve', 'A geração por IA ainda não está liberada. Avisaremos quando estiver.', '/inicio',
           'Voltar ao início');
     }
-    if (a.usedThisMonth >= a.monthlyLimit) {
+    if (a.allItemsUsed) {
       return view(
           'Limite do mês atingido',
-          'Você já usou ${a.usedThisMonth} de ${a.monthlyLimit} itens este mês (musculação, endurance e dieta contam 1 cada). O limite renova no dia 1.',
+          'Você já usou as ${a.monthlyLimit} gerações de cada item do seu plano este mês. O limite renova no dia 1.',
           '/treinos',
           'Ver meus treinos');
     }
@@ -502,7 +503,7 @@ class _PlanoIaPageState extends State<PlanoIaPage> {
     return [
       _heading(context, 'Seu plano de $_scopeName, montado por IA',
           '6 fases, uns 5 minutos. A sugestão usa só exercícios e alimentos do nosso catálogo e chega como rascunho para você revisar.',
-          eyebrow: '${_av.usedThisMonth} de ${_av.monthlyLimit} itens este mês'),
+          eyebrow: 'Restam este mês: ${_av.quotaText}'),
       // `.sa-timeline`
       ExcludeSemantics(
         child: Row(spacing: 4, children: [
@@ -1096,7 +1097,6 @@ class _PlanoIaPageState extends State<PlanoIaPage> {
             ]),
           ),
         );
-    final left = _quotaLeft;
     return [
       _heading(context, 'Confira e gere', 'Toque em uma fase para corrigir.'),
       if (t != null && _a.wantsDiet)
@@ -1128,11 +1128,11 @@ class _PlanoIaPageState extends State<PlanoIaPage> {
         ]),
       ),
       Text.rich(TextSpan(style: saSmall(context), children: [
-        const TextSpan(text: 'Este pedido usa '),
-        TextSpan(text: '${_a.quotaUnits}', style: mono(context, size: 12)),
-        const TextSpan(text: ' de '),
-        TextSpan(text: '$left', style: mono(context, size: 12)),
-        TextSpan(text: left == 1 ? ' item que resta no mês.' : ' itens que restam no mês.'),
+        const TextSpan(text: 'Cada item tem '),
+        TextSpan(text: '${_av.monthlyLimit}', style: mono(context, size: 12)),
+        const TextSpan(text: ' gerações por mês. Restam: '),
+        TextSpan(text: _av.quotaText, style: mono(context, size: 12)),
+        const TextSpan(text: '.'),
       ])),
       SaCard(children: [
         Semantics(

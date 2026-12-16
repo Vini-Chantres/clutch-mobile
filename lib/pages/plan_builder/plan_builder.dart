@@ -29,6 +29,7 @@ class PlanBuilder extends StatefulWidget {
     super.key,
     required this.catalog,
     this.saving = false,
+    this.singleRoutine = false,
     this.title = 'Novo plano',
     this.baselineMuscleSummary = const [],
     this.editPlan,
@@ -42,6 +43,9 @@ class PlanBuilder extends StatefulWidget {
 
   final List<Exercise> catalog;
   final bool saving;
+
+  /// Uma rotina só (sessão da temporada): sem nome do plano, frequência, nem adicionar ou remover rotina.
+  final bool singleRoutine;
   final String title;
   final List<MuscleSetSummary> baselineMuscleSummary;
 
@@ -74,6 +78,13 @@ class _PlanBuilderState extends State<PlanBuilder> {
     customMethods: widget.customMethods,
     baselineMuscleSummary: widget.baselineMuscleSummary,
   )..load(widget.editPlan);
+
+  @override
+  void initState() {
+    super.initState();
+    // Com uma rotina só (sessão da temporada) ela já abre expandida.
+    if (widget.singleRoutine) m.collapsedRoutines.clear();
+  }
 
   @override
   void didUpdateWidget(PlanBuilder old) {
@@ -154,16 +165,18 @@ class _PlanBuilderState extends State<PlanBuilder> {
             header: true,
             child: Text(widget.title, style: TextStyle(fontSize: 18.4, fontWeight: FontWeight.w800, color: c.text)),
           ),
-          const SizedBox(height: AppSpace.x2),
-          BoundText(label: 'Nome do plano', value: m.name, onChanged: (v) => m.name = v),
-          const SizedBox(height: AppSpace.x2),
-          BoundText(
-            label: 'Treinos por semana',
-            value: m.workoutsPerWeek?.toString() ?? '',
-            hint: '${m.routines.length.clamp(1, 7)}',
-            numeric: true,
-            onChanged: (v) => m.workoutsPerWeek = parseIntOrNull(v),
-          ),
+          if (!widget.singleRoutine) ...[
+            const SizedBox(height: AppSpace.x2),
+            BoundText(label: 'Nome do plano', value: m.name, onChanged: (v) => m.name = v),
+            const SizedBox(height: AppSpace.x2),
+            BoundText(
+              label: 'Treinos por semana',
+              value: m.workoutsPerWeek?.toString() ?? '',
+              hint: '${m.routines.length.clamp(1, 7)}',
+              numeric: true,
+              onChanged: (v) => m.workoutsPerWeek = parseIntOrNull(v),
+            ),
+          ],
           const SizedBox(height: AppSpace.x3),
           if (m.myDefault != null) _myDefault(m.myDefault!),
           for (final routine in m.routines) _routine(routine),
@@ -175,9 +188,15 @@ class _PlanBuilderState extends State<PlanBuilder> {
             runSpacing: AppSpace.x1,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              BuilderIconAction(icon: 'plus', text: 'Adicionar rotina', onPressed: () => _do(m.addRoutine)),
+              if (!widget.singleRoutine) BuilderIconAction(icon: 'plus', text: 'Adicionar rotina', onPressed: () => _do(m.addRoutine)),
               AppButton(
-                label: widget.saving ? 'Salvando...' : widget.editPlan == null ? 'Salvar plano' : 'Salvar alterações',
+                label: widget.saving
+                    ? 'Salvando...'
+                    : widget.singleRoutine
+                        ? 'Usar este treino'
+                        : widget.editPlan == null
+                            ? 'Salvar plano'
+                            : 'Salvar alterações',
                 onPressed: widget.saving ? null : _save,
               ),
             ],
@@ -275,7 +294,8 @@ class _PlanBuilderState extends State<PlanBuilder> {
                       child: const Text('↕ Reordenar rápido'),
                     ),
                   Muted(isActive ? 'Rotina ativa' : 'Clique para editar', size: 14.8),
-                  BuilderIconBtn(icon: 'trash', label: 'Remover rotina', onPressed: () => _removeRoutine(routine)),
+                  if (!widget.singleRoutine)
+                    BuilderIconBtn(icon: 'trash', label: 'Remover rotina', onPressed: () => _removeRoutine(routine)),
                 ],
               ],
             ),

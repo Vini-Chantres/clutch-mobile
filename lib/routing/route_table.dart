@@ -98,7 +98,7 @@ const List<AppPage> kPages = [
   AppPage('Autoavaliação', ['/autoavaliacao'], roles: [_s, _p, _a], phase: 5),
 
   // F6 — agenda e solicitações
-  AppPage('Agenda', ['/agenda'], roles: [_s, _p], phase: 6),
+  AppPage('Agenda', ['/agenda', '/calendario'], roles: [_s, _p], phase: 6),
   AppPage('Solicitações', ['/solicitacoes'], roles: [_s, _p, _n], phase: 6),
 
   // F7 — endurance e plano com IA

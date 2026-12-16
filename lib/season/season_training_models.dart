@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart' show immutable;
 
 import '../auth/models.dart' show parseDateOnly;
-import '../training/training_models.dart' show Json, jsonList;
+import '../training/training_models.dart' show Json, PlannedSetInput, PlannedSetStage, RoutineExerciseInput, RoutineInput, jsonDouble, jsonList;
 
 // Fase 2 da temporada: os treinos gerados (/api/seasons/{id}/trainings). A API guarda só o que
 // o personal mudou por cima do gerado; aqui só desenhamos e mandamos as mudanças.
@@ -112,6 +112,7 @@ class SeasonTrainingSession {
     required this.load,
     this.exercises,
     this.blocks,
+    this.routine,
   });
 
   factory SeasonTrainingSession.fromJson(Json j) => SeasonTrainingSession(
@@ -134,6 +135,7 @@ class SeasonTrainingSession {
     load: j['load'] as int,
     exercises: j['exercises'] == null ? null : jsonList(j['exercises'], SeasonTrainingExercise.fromJson),
     blocks: j['blocks'] == null ? null : jsonList(j['blocks'], SeasonBlock.fromJson),
+    routine: j['routine'] == null ? null : _routine(j['routine'] as Json),
   );
 
   final String key, modalityId, title, phase, status;
@@ -146,7 +148,41 @@ class SeasonTrainingSession {
   final String? note;
   final List<SeasonTrainingExercise>? exercises;
   final List<SeasonBlock>? blocks;
+
+  /// Treino montado no montador da Biblioteca (`CreateRoutineRequest`); nulo = como foi gerado.
+  final RoutineInput? routine;
 }
+
+RoutineInput _routine(Json j) => RoutineInput(
+  name: j['name'] as String? ?? '',
+  notes: j['notes'] as String?,
+  studentTitle: j['studentTitle'] as String?,
+  coverExerciseId: j['coverExerciseId'] as String?,
+  exercises: jsonList(j['exercises'], (Json e) => RoutineExerciseInput(
+    exerciseId: e['exerciseId'] as String,
+    notes: e['notes'] as String?,
+    circuitId: e['circuitId'] as String?,
+    combinationType: e['combinationType'] as String?,
+    exerciseMethod: e['exerciseMethod'] as String?,
+    methodParams: e['methodParams'] as String?,
+    sets: jsonList(e['sets'], (Json s) => PlannedSetInput(
+      setNumber: s['setNumber'] as int,
+      targetReps: s['targetReps'] as int?,
+      targetLoad: jsonDouble(s['targetLoad']),
+      setType: s['setType'] as String?,
+      restSeconds: s['restSeconds'] as int?,
+      targetDurationSeconds: s['targetDurationSeconds'] as int?,
+      targetRepsMax: s['targetRepsMax'] as int?,
+      targetSpeed: jsonDouble(s['targetSpeed']),
+      rir: s['rir'] as String?,
+      factor: jsonDouble(s['factor']),
+      deltaReps: s['deltaReps'] as int? ?? 0,
+      lockedManual: s['lockedManual'] as bool? ?? false,
+      methodKey: s['methodKey'] as String?,
+      stages: s['stages'] == null ? null : jsonList(s['stages'], PlannedSetStage.fromJson),
+    )),
+  )),
+);
 
 @immutable
 class SeasonTrainingWeek {

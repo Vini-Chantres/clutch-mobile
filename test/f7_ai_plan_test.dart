@@ -15,9 +15,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Map<String, Object?> _availability({bool enabled = true, int used = 0}) => {
-      'enabled': enabled, 'trainingIncluded': true, 'dietIncluded': true, 'hasBirthDate': true, 'isAdult': true,
-      'monthlyLimit': 3, 'usedThisMonth': used, 'hasRequestInProgress': false, 'consentVersion': '1',
+Map<String, Object?> _availability({bool enabled = true, int used = 0, bool diet = true}) => {
+      'enabled': enabled, 'trainingIncluded': true, 'dietIncluded': diet, 'hasBirthDate': true, 'isAdult': true,
+      'monthlyLimit': 3, 'usedThisMonth': used * 3, 'usedStrength': used, 'usedEndurance': used, 'usedDiet': used,
+      'hasRequestInProgress': false, 'consentVersion': '1',
     };
 
 Map<String, Object?> _draft({Map<String, Object?>? availability, Map<String, Object?> answers = const {}, String? id}) => {
@@ -52,10 +53,28 @@ void main() {
       expect(a.healthBlocked, isTrue);
     });
 
+    test('cota por item: cada item tem o próprio limite', () {
+      final av = AiPlanAvailability.fromJson({..._availability(), 'usedStrength': 3, 'usedEndurance': 1, 'usedDiet': 0});
+      expect(av.quotaText, 'musculação 0 · endurance 2 · dieta 3');
+      expect(av.allItemsUsed, isFalse);
+      final a = AiPlanAnswers()..scope = 'both';
+      expect(av.itemOverLimit(a), 'musculação'); // sem tipos = musculação
+      a.trainingTypes = ['endurance'];
+      expect(av.itemOverLimit(a), isNull);
+      // Só os itens do plano contam: sem dieta, esgotar treino já bloqueia o mês.
+      final semDieta = AiPlanAvailability.fromJson(_availability(used: 3, diet: false));
+      expect(semDieta.quotaText, 'musculação 0 · endurance 0');
+      expect(semDieta.allItemsUsed, isTrue);
+      // Sem os campos novos (API antiga), nada é consumido.
+      final antiga = AiPlanAvailability.fromJson({..._availability()}..removeWhere((k, _) => k.startsWith('used')));
+      expect(antiga.quotaText, 'musculação 3 · endurance 3 · dieta 3');
+    });
+
     test('o que falta em cada fase', () {
       final a = AiPlanAnswers()..scope = 'training';
-      String? miss(int step, {List<bool?>? parq, int quota = 3, bool consent = true}) =>
-          aiPlanMissing(step, a, parq ?? List.filled(7, false), needsSex: false, quotaLeft: quota, consent: consent);
+      String? miss(int step, {List<bool?>? parq, int used = 0, bool consent = true}) => aiPlanMissing(
+          step, a, parq ?? List.filled(7, false),
+          needsSex: false, availability: AiPlanAvailability.fromJson(_availability(used: used)), consent: consent);
       expect(miss(1), 'Escolha musculação, endurance ou os dois');
       a.trainingTypes = ['endurance'];
       expect(miss(1), 'Escolha um objetivo');
@@ -82,7 +101,7 @@ void main() {
       expect(miss(2), isNull);
       expect(miss(3, parq: [null, ...List.filled(6, false)]), 'Responda as 7 perguntas');
       expect(miss(3, parq: [true, ...List.filled(6, false)]), 'Não é possível gerar com essas respostas');
-      expect(miss(6, quota: 0), 'Restam 0 itens no mês: peça menos');
+      expect(miss(6, used: 3), 'Você já usou as 3 gerações de endurance do mês');
       expect(miss(6, consent: false), 'Autorize o envio para gerar');
     });
 

@@ -1,15 +1,22 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../api/api_result.dart';
 import '../../api/dashboard_api.dart' show DashboardApi, StudentRosterItem;
+import '../../api/endurance_api.dart';
 import '../../api/schedule_api.dart';
+import '../../api/season_api.dart';
 import '../../app/format.dart';
 import '../../auth/auth_state.dart';
+import '../../endurance/endurance_format.dart';
+import '../../endurance/endurance_models.dart' show EnduranceCalendar;
+import '../../season/season_training_models.dart' show SeasonTrainingWeek;
 import '../../layout/pending_counts.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/app_icon.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/confirmation.dart';
 import '../../widgets/feedback.dart';
@@ -44,6 +51,44 @@ DateTime? parseAgendaWhen(String? v) {
   final d = DateTime(p[0], p[1], p[2], p[3], p[4]);
   // Data inválida (31/02) não vira outro dia em silêncio.
   return d.month == p[1] && d.day == p[2] ? d : null;
+}
+
+/// Treino agendado no Calendário do aluno (`CalItem` do APP): endurance ou musculação da temporada.
+@immutable
+class CalItem {
+  const CalItem(this.date, this.order, this.icon, this.title, this.description, this.href, this.done);
+
+  final DateTime date;
+  final int order;
+  final String icon, title, description, href;
+  final bool done;
+}
+
+int _daysBetween(DateTime a, DateTime b) =>
+    DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+
+/// Semanas da temporada que cruzam a janela `[from, to]` (1-based, presas a `1..weeks`).
+(int, int) seasonWeeksInRange(DateTime start, int weeks, DateTime from, DateTime to) {
+  final first = _daysBetween(start, from) ~/ 7 + 1;
+  final last = _daysBetween(start, to) ~/ 7 + 1;
+  return (first < 1 ? 1 : first, last > weeks ? weeks : last);
+}
+
+/// `LoadWorkouts` do APP: endurance vem do calendário dele (sem os pulados); a musculação da
+/// temporada vem das semanas, só o que é academia e já foi liberado. Ordenar fica com quem lê.
+List<CalItem> calendarWorkoutItems(
+    EnduranceCalendar? endurance, List<SeasonTrainingWeek> weeks, DateTime from, DateTime to) {
+  final day0 = _dateOnly(from), day1 = _dateOnly(to);
+  return [
+    for (final w in endurance?.workouts ?? const [])
+      if (w.status != 'skipped')
+        CalItem(_dateOnly(w.date), w.orderInDay, EnduranceFormat.sportIcon(w.sport), EnduranceFormat.sportName(w.sport),
+            w.name, '/treinos/endurance', w.completedActivityId != null),
+    for (final week in weeks)
+      for (final x in week.sessions)
+        if (x.gym && x.released && x.status != 'skipped' && !x.date.isBefore(day0) && !x.date.isAfter(day1))
+          CalItem(_dateOnly(x.date), 100 + x.modalityIndex, 'gym', 'Musculação', x.title, '/temporada', false),
+  ];
 }
 
 /// `Agenda.razor` (`/agenda`): convites pendentes, grade do mês, lista do dia e, para o
@@ -82,6 +127,7 @@ class _AgendaPageState extends State<AgendaPage> {
   List<Appointment>? _pending;
   bool _showPending = true;
   List<StudentRosterItem>? _students;
+  List<CalItem> _workouts = const [];
   DateTime _cursor = _dateOnly(DateTime.now());
   DateTime _selected = _dateOnly(DateTime.now());
   bool _loading = true, _busy = false;
@@ -111,6 +157,7 @@ class _AgendaPageState extends State<AgendaPage> {
   final _blockReason = TextEditingController();
 
   bool get _isTrainer => context.read<AuthState>().currentUser?.role == Roles.personal;
+  bool get _isStudent => context.read<AuthState>().currentUser?.role == Roles.student;
   static DateTime get _today => _dateOnly(DateTime.now());
   bool get _inTodayMonth => _cursor.year == _today.year && _cursor.month == _today.month;
 
@@ -170,6 +217,11 @@ class _AgendaPageState extends State<AgendaPage> {
       return;
     }
     setState(() => _month = result.value);
+    if (_isStudent) {
+      final workouts = await _loadWorkouts(from, days.last);
+      if (!mounted) return;
+      setState(() => _workouts = workouts);
+    }
 
     // Pendentes abrangem o futuro inteiro, não o mês visível; o contador do menu é o
     // tamanho desta mesma lista.
@@ -178,6 +230,27 @@ class _AgendaPageState extends State<AgendaPage> {
     setState(() => _pending = pending.value);
     context.read<PendingCounts>().appointments = pending.value!.length;
   }
+
+  /// Falha em qualquer fonte deixa só as consultas: o calendário não trava por isso.
+  Future<List<CalItem>> _loadWorkouts(DateTime from, DateTime to) async {
+    final client = context.read<ApiClient>();
+    final endurance = await EnduranceApi(client).getCalendar(null, from, to);
+    final seasonApi = SeasonApi(client);
+    final weeks = <SeasonTrainingWeek>[];
+    final current = await seasonApi.current(null);
+    final season = current.isSuccess ? current.value!.season : null;
+    if (season != null && season.appliedAt != null) {
+      final (first, last) = seasonWeeksInRange(season.draft.startDate, season.plan.weeks.length, from, to);
+      for (var week = first; week <= last; week++) {
+        final result = await seasonApi.week(season.id, week);
+        if (result.isSuccess) weeks.add(result.value!);
+      }
+    }
+    return calendarWorkoutItems(endurance.isSuccess ? endurance.value : null, weeks, from, to);
+  }
+
+  List<CalItem> _workoutsOf(DateTime day) =>
+      _workouts.where((t) => t.date == day).toList()..sort((a, b) => a.order.compareTo(b.order));
 
   List<Appointment> _appointmentsOf(DateTime day) =>
       (_month?.appointments.where((a) => a.day == day).toList() ?? <Appointment>[])
@@ -386,13 +459,15 @@ class _AgendaPageState extends State<AgendaPage> {
     final pending = _pending;
     final dayAppointments = _appointmentsOf(_selected);
     final dayBlocks = _blocksOf(_selected);
+    final dayWorkouts = _workoutsOf(_selected);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(AppSpace.x3, AppSpace.x2, AppSpace.x3, AppSpace.x4),
       child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const PageTitle('Agenda'),
+        // Para o aluno a tela é o Calendário (2026-12-15): consultas e treinos no mesmo mês.
+        PageTitle(_isStudent ? 'Calendário' : 'Agenda'),
         const SizedBox(height: AppSpace.x2),
         if (_error != null) ...[AlertBox(_error!), const SizedBox(height: AppSpace.x2)],
         if (_info != null) ...[AlertBox(_info!, kind: AlertKind.info), const SizedBox(height: AppSpace.x2)],
@@ -477,6 +552,7 @@ class _AgendaPageState extends State<AgendaPage> {
                   today: _today,
                   weekdays: _weekdays,
                   appointmentsOf: _appointmentsOf,
+                  workoutsOf: _workoutsOf,
                   blockedOn: (d) => _blocksOf(d).isNotEmpty,
                   onSelect: (d) => setState(() => _selected = d),
                 ),
@@ -495,7 +571,7 @@ class _AgendaPageState extends State<AgendaPage> {
                     style: mono(context, size: 20, weight: FontWeight.w800, color: c.text)),
               ),
               const SizedBox(height: AppSpace.x1),
-              if (dayAppointments.isEmpty && dayBlocks.isEmpty)
+              if (dayAppointments.isEmpty && dayBlocks.isEmpty && dayWorkouts.isEmpty)
                 const EmptyState(compact: true, iconName: 'clock', description: 'Nada marcado neste dia.'),
               for (final b in dayBlocks)
                 Container(
@@ -514,6 +590,7 @@ class _AgendaPageState extends State<AgendaPage> {
                     ],
                   ),
                 ),
+              for (final t in dayWorkouts) _WorkoutCard(t),
               for (final a in dayAppointments) _card(a),
             ],
           ),
@@ -596,6 +673,7 @@ class _MonthGrid extends StatelessWidget {
     required this.today,
     required this.weekdays,
     required this.appointmentsOf,
+    required this.workoutsOf,
     required this.blockedOn,
     required this.onSelect,
   });
@@ -605,6 +683,7 @@ class _MonthGrid extends StatelessWidget {
   final DateTime selected, today;
   final List<String> weekdays;
   final List<Appointment> Function(DateTime) appointmentsOf;
+  final List<CalItem> Function(DateTime) workoutsOf;
   final bool Function(DateTime) blockedOn;
   final ValueChanged<DateTime> onSelect;
 
@@ -614,12 +693,14 @@ class _MonthGrid extends StatelessWidget {
 
     Widget day(DateTime d) {
       final appts = appointmentsOf(d);
+      final workouts = workoutsOf(d);
       final isSelected = d == selected, isToday = d == today, other = d.month != month;
       final blocked = blockedOn(d);
       return Semantics(
         button: true,
         selected: isSelected,
         label: '${fmtDate(d)}${isToday ? ', hoje' : ''}${appts.isEmpty ? '' : ', ${appts.length} consulta(s)'}'
+            '${workouts.isEmpty ? '' : ', ${workouts.length} treino(s)'}'
             '${blocked ? ', bloqueado' : ''}',
         excludeSemantics: true,
         child: GestureDetector(
@@ -629,6 +710,8 @@ class _MonthGrid extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 48),
             color: isSelected ? c.surface2 : c.surface,
             child: Stack(
+              // Número no centro mesmo sem marcador, como o `align-items: center` do site.
+              alignment: Alignment.topCenter,
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 3),
@@ -654,6 +737,13 @@ class _MonthGrid extends StatelessWidget {
                               Container(
                                   width: 5, height: 5, color: a.status == 'confirmed' ? c.text : c.textMuted),
                           ],
+                        ),
+                      // Até 2 ícones de treino por dia (`.cal-icons`), em tom apagado.
+                      if (workouts.isNotEmpty)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 2,
+                          children: [for (final t in workouts.take(2)) AssetIcon(t.icon, size: 16, color: c.textMuted)],
                         ),
                     ],
                   ),
@@ -693,6 +783,60 @@ class _MonthGrid extends StatelessWidget {
           ]),
           for (var w = 0; w < 6; w++) row([for (final d in days.skip(w * 7).take(7)) day(d)]),
         ],
+      ),
+    );
+  }
+}
+
+/// `.cal-item`: ícone, modalidade e descrição curta; leva à tela do treino. Feito = "feito" em verde.
+class _WorkoutCard extends StatelessWidget {
+  const _WorkoutCard(this.item);
+
+  final CalItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpace.x1),
+      child: Semantics(
+        button: true,
+        label: '${item.title}, ${item.description}${item.done ? ', feito' : ''}',
+        excludeSemantics: true,
+        child: Material(
+          color: c.surface2,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            onTap: () => context.go(item.href),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.x2, vertical: AppSpace.x1),
+                child: Row(
+                  spacing: AppSpace.x2,
+                  children: [
+                    AssetIcon(item.icon, size: 20, color: c.text),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(item.title,
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700, color: item.done ? c.textMuted : c.text)),
+                          Text(item.description,
+                              maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: c.textMuted)),
+                        ],
+                      ),
+                    ),
+                    if (item.done) Text('feito', style: mono(context, size: 12, color: c.good)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

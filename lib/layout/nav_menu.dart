@@ -8,13 +8,16 @@ import '../widgets/app_icon.dart';
 /// Item do menu: rota, rótulo, ícone de `assets/icons` e contador (solicitações/consultas).
 @immutable
 class NavItem {
-  const NavItem(this.href, this.label, this.icon, {this.badge = 0, this.matchAll = false});
+  const NavItem(this.href, this.label, this.icon, {this.badge = 0, this.matchAll = false, this.alsoActiveOn});
 
   final String href, label, icon;
   final int badge;
 
   /// `NavLinkMatch.All`: acende só na rota exata (Início, Financeiro do nutricionista).
   final bool matchAll;
+
+  /// Outra rota que também acende o item (o Calendário do aluno acende em /agenda).
+  final String? alsoActiveOn;
 }
 
 /// Grupo com subitens (decidido no APP em 2026-11-26): abre sozinho quando a tela atual é
@@ -55,22 +58,25 @@ List<Object> buildNavEntries(String? role, NavCounters n) {
   ]);
 
   switch (role) {
+    // Aluno, na ordem pedida em 2026-12-15: Início · Perfil · Calendário · Treinos · Minha dieta ·
+    // Avaliação física · Profissionais (com Solicitações).
     case Roles.student:
-      entries.addAll(const [
-        NavGroup('treinos', 'Treinos', 'task-square', [
+      entries.addAll([
+        NavItem('/calendario', 'Calendário', 'clock', badge: n.pendingAppointments, alsoActiveOn: '/agenda'),
+        const NavGroup('treinos', 'Treinos', 'task-square', [
           NavItem('/treinos', 'Musculação', 'gym'),
           NavItem('/treinos/endurance', 'Endurance', 'running'),
           NavItem('/conquistas', 'Conquistas', 'activity'),
         ]),
-        NavItem('/avaliacao', 'Avaliação física', 'clipboard-check'),
+        const NavItem('/dieta', 'Minha dieta', 'clipboard-check'),
+        const NavItem('/avaliacao', 'Avaliação física', 'clipboard-check'),
         NavGroup('profissionais', 'Profissionais', 'group', [
-          NavItem('/meu-personal', 'Personal', 'whatsapp'),
-          NavItem('/meu-nutricionista', 'Nutricionista', 'user_square'),
-          NavItem('/profissionais/ranking', 'Ranking', 'activity'),
+          const NavItem('/meu-personal', 'Personal', 'whatsapp'),
+          const NavItem('/meu-nutricionista', 'Nutricionista', 'user_square'),
+          NavItem('/solicitacoes', 'Solicitações', 'bubble_upload', badge: n.pendingRequests),
+          const NavItem('/profissionais/ranking', 'Ranking', 'activity'),
         ]),
-        NavItem('/dieta', 'Minha dieta', 'clipboard-check'),
       ]);
-      entries.add(agenda);
 
     case Roles.personal:
       entries.addAll([
@@ -134,7 +140,8 @@ List<Object> buildNavEntries(String? role, NavCounters n) {
 bool isCurrent(String location, NavItem item) {
   final path = location.split(RegExp('[?#]')).first;
   if (item.matchAll) return path == item.href;
-  return path == item.href || path.startsWith('${item.href}/');
+  bool under(String href) => path == href || path.startsWith('$href/');
+  return under(item.href) || (item.alsoActiveOn != null && under(item.alsoActiveOn!));
 }
 
 NavItem? currentItemOf(String location, List<NavItem> items) {

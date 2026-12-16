@@ -17,6 +17,7 @@ import '../../widgets/feedback.dart';
 import '../../widgets/form.dart';
 import '../../widgets/surfaces.dart';
 import '../auth/auth_widgets.dart';
+import 'former_clients_drawer.dart';
 import 'link_widgets.dart';
 
 /// `Patients.razor` (`/pacientes`): pacientes do nutricionista, convites e cadastro assistido.
@@ -230,10 +231,10 @@ class _PatientsPageState extends State<PatientsPage> {
     final patients = _patients;
     return LinksPage(children: [
       ...pageHeader('Meus pacientes', _error, _info),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: AppButton.primary(label: 'Cadastrar aluno', onPressed: _openAssisted),
-      ),
+      Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
+        AppButton(label: 'Ex-pacientes', onPressed: () => showFormerClients(context, nutritionist: true)),
+        AppButton.primary(label: 'Cadastrar aluno', onPressed: _openAssisted),
+      ]),
       if (_assisted?.isNotEmpty == true)
         AssistedRegistrationList(
             items: _assisted!, disabled: _busy, onResend: _resendAssisted, onCancel: _cancelAssisted),

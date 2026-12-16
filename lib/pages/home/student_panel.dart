@@ -165,7 +165,7 @@ class _StudentPanelState extends State<StudentPanel> {
     final assessmentsF = api.assessmentCount();
     final dietF = api.currentDiet();
     final logsF = api.mealLogs(_today);
-    final scheduleF = api.schedule(now, now.add(const Duration(days: 60)));
+    final scheduleF = api.schedule(now, now.add(const Duration(days: 180)));
     final trainerF = api.myTrainer();
     final selfDraftF = api.hasSelfDraft();
     final plansF = training.listPlans();
@@ -1244,7 +1244,7 @@ class _StudentPanelState extends State<StudentPanel> {
           link: appointment != null,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: appointment == null ? null : () => context.go('/agenda'),
+            onTap: appointment == null ? null : () => context.go('/calendario'),
             child: Container(
               constraints: const BoxConstraints(minHeight: kMinTouch),
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.x2, vertical: AppSpace.x1),
@@ -1287,7 +1287,7 @@ class _StudentPanelState extends State<StudentPanel> {
               const SizedBox(width: AppSpace.x1),
             ],
             Expanded(
-              child: AppButton(label: 'Agenda', expand: true, onPressed: () => context.go('/agenda')),
+              child: AppButton(label: 'Calendário', expand: true, onPressed: () => context.go('/calendario')),
             ),
           ],
         ),

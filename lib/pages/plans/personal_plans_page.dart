@@ -23,6 +23,7 @@ import '../../widgets/confirmation.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/form.dart';
 import '../../widgets/side_drawer.dart';
+import '../links/former_clients_drawer.dart';
 import '../../widgets/surfaces.dart';
 import '../../widgets/training/perf_parts.dart' show PerfEyebrow;
 import '../../widgets/training/training_kind_tabs.dart';
@@ -463,6 +464,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
       context,
       title: student.name,
       subtitle: (student.objetivo ?? '').trim().isEmpty ? 'Objetivo não informado' : student.objetivo,
+      expandable: true,
       builder: (sheet) => StatefulBuilder(builder: (sheet, setSheet) {
         final c = sheet.colors;
         return Column(
@@ -743,6 +745,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
                 }),
               const SizedBox(height: AppSpace.x2),
               Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
+                AppButton(label: 'Ex-alunos', onPressed: () => showFormerClients(context)),
                 AppButton(label: 'Cadastrar aluno', onPressed: _openAssistedRegistration),
                 AppButton.primary(label: 'Convidar aluno', onPressed: _openInvite),
               ]),

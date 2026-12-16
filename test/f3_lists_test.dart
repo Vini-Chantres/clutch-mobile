@@ -27,7 +27,7 @@ http.Response _ok(Object? data) =>
 String _iso(DateTime d) => d.toUtc().toIso8601String();
 
 Future<void> _pump(WidgetTester tester, Widget child, MockClient mock, {String role = 'personal'}) async {
-  tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+  tester.view.physicalSize = const Size(390 * 3, 1100 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({});

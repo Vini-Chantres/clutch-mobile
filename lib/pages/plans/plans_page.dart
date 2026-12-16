@@ -257,10 +257,29 @@ class StudentRoutineList extends StatefulWidget {
   State<StudentRoutineList> createState() => _StudentRoutineListState();
 }
 
-typedef _Row = ({String routineId, String planId, RoutineCardSummary card, DateTime? lastAt});
+typedef _Row = ({String routineId, String planId, RoutineCardSummary card, DateTime? lastAt, DateTime? date, String name});
+
+const _seasonDayNames = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+
+/// Rotina da temporada: o servidor grava a data da sessão na ordem (`DateOnly.DayNumber` do .NET,
+/// dias desde 01/01/0001), e o nome começa pelo dia ("Ter 15/12 · …"). Ordem comum é 0, 1, 2…
+DateTime? seasonRoutineDate(String planName, int sortOrder) {
+  if (!planName.startsWith('Temporada · ') || sortOrder <= 700000) return null;
+  final d = DateTime.utc(1, 1, 1).add(Duration(days: sortOrder));
+  return DateTime(d.year, d.month, d.day);
+}
+
+/// "Ter 15/12 · Força máxima" vira "Força máxima": o dia já está na linha.
+String seasonSessionTitle(String title) {
+  final i = title.indexOf(' · ');
+  return i >= 0 ? title.substring(i + 3) : title;
+}
 
 class _StudentRoutineListState extends State<StudentRoutineList> {
   List<_Row> _rows = const [];
+  // Temporada (15/12/2026): cada sessão liberada vira uma rotina datada; uma semana por vez, como no Endurance.
+  List<_Row> _season = const [];
+  late DateTime _monday = _mondayOf(DateTime.now());
   String? _nextId;
   int _perWeek = 0;
   bool _started = false;
@@ -303,7 +322,7 @@ class _StudentRoutineListState extends State<StudentRoutineList> {
     setState(() {
       _nextId = dashboard?.student?.next?.routineId;
       _perWeek = perWeek > 7 ? 7 : perWeek;
-      _rows = [
+      final all = <_Row>[
         for (final plan in full.map((r) => r.value).whereType<WorkoutPlan>())
           for (final r in [...plan.routines]..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)))
             (
@@ -311,14 +330,83 @@ class _StudentRoutineListState extends State<StudentRoutineList> {
               planId: plan.id,
               card: StudentRoutineCard.build(r, widget.catalog, plan.name),
               lastAt: last[r.id],
+              date: seasonRoutineDate(plan.name, r.sortOrder),
+              name: r.name,
             ),
       ];
+      _season = all.where((r) => r.date != null).toList();
+      _rows = all.where((r) => r.date == null).toList();
     });
   }
 
+  static DateTime _mondayOf(DateTime d) => DateTime(d.year, d.month, d.day - (d.weekday - 1));
+
   @override
   Widget build(BuildContext context) {
-    if (_rows.isEmpty) return const SizedBox.shrink();
+    if (_rows.isEmpty && _season.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.x2,
+      children: [
+        if (_season.isNotEmpty) _seasonWeek(context),
+        if (_rows.isNotEmpty) _list(context),
+      ],
+    );
+  }
+
+  Widget _seasonWeek(BuildContext context) {
+    final c = context.colors;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final week = [for (var i = 0; i < 7; i++) DateTime(_monday.year, _monday.month, _monday.day + i)];
+    return AppCard(
+      outlined: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text('Temporada', style: TextStyle(color: c.text, fontSize: 18.4, fontWeight: FontWeight.w800)),
+                ),
+              ),
+              TextButton(onPressed: () => context.go('/temporada'), child: const Text('Ver temporada ›')),
+            ],
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                tooltip: 'Semana anterior',
+                onPressed: () => setState(() => _monday = DateTime(_monday.year, _monday.month, _monday.day - 7)),
+                icon: const AppIcon('page-left', size: 20),
+              ),
+              Text('${fmtDayMonth(week.first)} – ${fmtDayMonth(week.last)}', style: mono(context, size: 13.6, color: c.text)),
+              IconButton(
+                tooltip: 'Próxima semana',
+                onPressed: () => setState(() => _monday = DateTime(_monday.year, _monday.month, _monday.day + 7)),
+                icon: const AppIcon('page-right', size: 20),
+              ),
+            ],
+          ),
+          for (final (i, day) in week.indexed) ...[
+            if (i > 0) Divider(height: 1, thickness: 1, color: c.border),
+            _SeasonDay(
+              day: day,
+              label: _seasonDayNames[i],
+              today: day == today,
+              past: day.isBefore(today),
+              items: _season.where((r) => r.date == day).toList(),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _list(BuildContext context) {
     final c = context.colors;
     return AppCard(
       outlined: true,
@@ -344,6 +432,92 @@ class _StudentRoutineListState extends State<StudentRoutineList> {
             _RoutineRow(row: row, today: row.routineId == _nextId),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Um dia da semana da temporada: rótulo em mono, "Descanso" ou os treinos do dia.
+class _SeasonDay extends StatelessWidget {
+  const _SeasonDay({required this.day, required this.label, required this.today, required this.past, required this.items});
+
+  final DateTime day;
+  final String label;
+  final bool today;
+  final bool past;
+  final List<_Row> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.x1),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 48,
+            child: Column(
+              children: [
+                Text(label, style: mono(context, size: 11.2, color: today ? c.accent : c.textMuted)),
+                Text(day.day.toString().padLeft(2, '0'),
+                    style: mono(context, size: 15.2, weight: FontWeight.w700, color: today ? c.accent : c.text)),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpace.x2),
+          Expanded(
+            child: items.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.x1),
+                    child: Text('Descanso', style: TextStyle(color: c.textMuted)),
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [for (final row in items) _seasonWorkout(context, row)],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _seasonWorkout(BuildContext context, _Row row) {
+    final c = context.colors;
+    final done = row.lastAt != null;
+    final minutes = row.card.minutes;
+    return Semantics(
+      link: true,
+      child: InkWell(
+        onTap: () => context.go('/treinar/${row.routineId}'),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              AppIcon('gym', size: 20, color: done ? c.good : c.text),
+              const SizedBox(width: AppSpace.x1),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(seasonSessionTitle(row.name), style: TextStyle(color: c.text, fontWeight: FontWeight.w700)),
+                    Text.rich(
+                      TextSpan(children: [
+                        if (minutes != null) ...[
+                          TextSpan(text: '≈ $minutes min', style: mono(context, size: 12, color: c.textMuted)),
+                          const TextSpan(text: ' · '),
+                        ],
+                        TextSpan(text: done ? 'feito' : past ? 'não feito' : 'a fazer'),
+                      ]),
+                      style: TextStyle(color: c.textMuted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              ExcludeSemantics(child: Text('›', style: TextStyle(color: c.textMuted, fontSize: 20))),
+            ],
+          ),
+        ),
       ),
     );
   }

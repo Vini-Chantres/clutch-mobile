@@ -658,17 +658,9 @@ class PlanManagerState extends State<PlanManager> {
             TextSpan(text: p.routineCount == 1 ? ' rotina' : ' rotinas'),
           ])),
           ExpandChip(expanded: expanded, name: p.name, onPressed: () => _togglePlan(p.id)),
-        ]),
-        if (expanded)
-          plan == null
-              ? const Padding(padding: EdgeInsets.only(top: AppSpace.x2), child: Skeleton(lines: 3))
-              : _planDetail(plan),
-        const SizedBox(height: AppSpace.x2),
-        Row(children: [
-          if (_canTrain && p.firstRoutineId != null)
-            ChipButton(onPressed: () => context.go('/treinar/${p.firstRoutineId}'), child: const Text('Iniciar treino')),
-          const Spacer(),
-          if (!widget.readOnly || widget.cardActions != null)
+          // No topo do cartão desde 2026-12-15: com o plano aberto, ele ficava embaixo das rotinas.
+          if (!widget.readOnly || widget.cardActions != null) ...[
+            const SizedBox(width: AppSpace.x1),
             Semantics(
               button: true,
               expanded: _menuPlanId == p.id,
@@ -689,9 +681,21 @@ class PlanManagerState extends State<PlanManager> {
                 ),
               ),
             ),
+          ],
         ]),
         if (_menuPlanId == p.id) _planMenu(p),
-
+        if (expanded)
+          plan == null
+              ? const Padding(padding: EdgeInsets.only(top: AppSpace.x2), child: Skeleton(lines: 3))
+              : _planDetail(plan),
+        if (_canTrain && p.firstRoutineId != null) ...[
+          const SizedBox(height: AppSpace.x2),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ChipButton(
+                onPressed: () => context.go('/treinar/${p.firstRoutineId}'), child: const Text('Iniciar treino')),
+          ),
+        ],
       ]),
     );
   }

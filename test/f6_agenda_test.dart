@@ -5,8 +5,10 @@ import 'package:clutch/api/schedule_api.dart';
 import 'package:clutch/auth/auth_api.dart';
 import 'package:clutch/auth/auth_state.dart';
 import 'package:clutch/auth/session_store.dart';
+import 'package:clutch/endurance/endurance_models.dart';
 import 'package:clutch/layout/pending_counts.dart';
 import 'package:clutch/pages/schedule/agenda_page.dart';
+import 'package:clutch/season/season_training_models.dart';
 import 'package:clutch/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -29,7 +31,59 @@ Map<String, Object?> _appt(String id, DateTime at,
       'seriesId': series, 'seriesDescription': series == null ? null : 'Toda semana', 'proposals': proposals,
     };
 
+String _ymd(DateTime d) =>
+    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+Map<String, Object?> _workout(String id, DateTime day, String sport, String name,
+        {String status = 'planned', int order = 0, String? done}) =>
+    {'id': id, 'ownerId': 'o', 'date': _ymd(day), 'orderInDay': order, 'sport': sport, 'name': name,
+      'status': status, 'completedActivityId': done, 'version': 1};
+
+Map<String, Object?> _calendar(List<Map<String, Object?>> workouts) =>
+    {'ownerId': 'o', 'from': '2026-11-30', 'to': '2027-01-10', 'workouts': workouts, 'activities': [], 'canEdit': false};
+
+Map<String, Object?> _gym(String key, DateTime day, String title, {bool gym = true, bool released = true,
+        String status = 'approved', int index = 1}) =>
+    {'key': key, 'week': 1, 'modalityId': 'musc', 'modalityIndex': index, 'day': 0, 'date': _ymd(day), 'title': title,
+      'quality': false, 'gym': gym, 'phase': 'Base', 'status': status, 'edited': false, 'moved': false,
+      'released': released, 'load': 100};
+
+Map<String, Object?> _seasonWeek(List<Map<String, Object?>> sessions) => {
+      'week': 1, 'weeks': 3, 'start': '2026-12-07', 'end': '2026-12-13', 'phaseName': 'Base', 'due': '2026-12-04',
+      'plannedLoad': 0, 'generatedLoad': 0, 'pending': 0, 'approved': 0, 'raceDays': [], 'sessions': sessions,
+    };
+
 void main() {
+  test('calendário junta endurance (sem pulados) e musculação liberada da temporada', () {
+    final from = DateTime(2026, 11, 30), to = DateTime(2027, 1, 10);
+    final endurance = EnduranceCalendar.fromJson(_calendar([
+      _workout('w1', DateTime(2026, 12, 8), 'run', 'Rodagem 5 km', done: 'act1'),
+      _workout('w2', DateTime(2026, 12, 8), 'swim', 'Técnica', order: 1),
+      _workout('w3', DateTime(2026, 12, 9), 'ride', 'Pedal', status: 'skipped'),
+    ]));
+    final week = SeasonTrainingWeek.fromJson(_seasonWeek([
+      _gym('a', DateTime(2026, 12, 8), 'Força geral'),
+      _gym('b', DateTime(2026, 12, 9), 'Não liberado', released: false),
+      _gym('c', DateTime(2026, 12, 10), 'Corrida', gym: false),
+      _gym('d', DateTime(2026, 12, 11), 'Pulado', status: 'skipped'),
+      _gym('e', DateTime(2027, 2, 1), 'Fora da janela'),
+    ]));
+    final items = calendarWorkoutItems(endurance, [week], from, to);
+    expect([for (final i in items) i.title], ['Corrida', 'Natação', 'Musculação']);
+    expect(items.first.icon, 'running');
+    expect(items.first.done, isTrue);
+    expect(items.first.href, '/treinos/endurance');
+    expect(items.last.description, 'Força geral');
+    expect(items.last.order, 101);
+    expect(items.last.href, '/temporada');
+    // Sem endurance (falhou), sobra a temporada.
+    expect(calendarWorkoutItems(null, [week], from, to), hasLength(1));
+
+    // Semanas da temporada que cruzam a grade, presas a 1..semanas.
+    expect(seasonWeeksInRange(DateTime(2026, 12, 7), 12, from, to), (1, 5));
+    expect(seasonWeeksInRange(DateTime(2026, 10, 5), 10, from, to), (9, 10));
+  });
+
   test('grade de 42 dias começa na segunda e cadência lê a opção', () {
     final days = agendaGridDays(DateTime(2026, 12, 15));
     expect(days, hasLength(42));
@@ -215,8 +269,40 @@ void main() {
                 _ => fail(404, 'Não encontrado.'),
               },
           role: 'student');
+      // Endurance e temporada falharam (404): o Calendário mostra só as consultas.
+      expect(find.text('Calendário'), findsOneWidget);
       expect(find.text('Marcar consulta'), findsNothing);
       await see(tester, find.text('Nada marcado neste dia.'));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('aluno vê os treinos do dia antes das consultas', (tester) async {
+      final day = DateTime(today.year, today.month, today.day);
+      final (calls, _) = await pump(
+          tester,
+          (r) => switch (r.url.path) {
+                '/api/agenda' => ok({'appointments': [_appt('a1', at, status: 'confirmed')], 'blocks': []}),
+                '/api/agenda/pendentes' => ok([]),
+                '/api/endurance/calendar' => ok(_calendar([
+                    _workout('w1', day, 'run', 'Rodagem 5 km', done: 'act1'),
+                    _workout('w2', day, 'ride', 'Pedal leve', order: 1),
+                    _workout('w3', day, 'swim', 'Técnica', order: 2),
+                  ])),
+                '/api/seasons/current' => ok({'ownerId': 'o', 'ownerName': 'Ana', 'canManage': false,
+                    'isNewStudent': false, 'season': null}),
+                _ => fail(404, 'Não encontrado.'),
+              },
+          role: 'student');
+      expect(calls.any((c) => c.url.path == '/api/endurance/calendar' && c.url.queryParameters['from'] != null), isTrue);
+      // Na célula de hoje, só 2 ícones de treino.
+      expect(find.bySemanticsLabel(RegExp(r'hoje.*3 treino\(s\)')), findsOneWidget);
+      await see(tester, find.text('Rodagem 5 km'));
+      expect(find.text('Corrida'), findsOneWidget);
+      expect(find.text('feito'), findsOneWidget);
+      expect(find.text('Bike'), findsOneWidget);
+      // O cartão de treino vem antes do de consulta.
+      expect(tester.getTopLeft(find.text('Técnica')).dy,
+          lessThan(tester.getTopLeft(find.text('Sala 2', findRichText: true).first).dy));
       expect(tester.takeException(), isNull);
     });
   });

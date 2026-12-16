@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../app/format.dart';
 import '../auth/models.dart' show formatDateOnly, parseDateOnly;
 
@@ -213,12 +215,39 @@ class AiPlanAvailability {
     required this.isAdult,
     required this.monthlyLimit,
     required this.usedThisMonth,
+    this.usedStrength = 0,
+    this.usedEndurance = 0,
+    this.usedDiet = 0,
     required this.hasRequestInProgress,
     required this.consentVersion,
   });
   final bool enabled, trainingIncluded, dietIncluded, hasBirthDate, isAdult, hasRequestInProgress;
   final int monthlyLimit, usedThisMonth;
+  // Cota por item (15/12/2026): o limite vale para cada um; usedThisMonth é a soma.
+  final int usedStrength, usedEndurance, usedDiet;
   final String consentVersion;
+
+  int left(int used) => math.max(0, monthlyLimit - used);
+
+  /// Todos os itens do plano assinado esgotaram: a tela vira o bloqueio do mês.
+  bool get allItemsUsed =>
+      (!trainingIncluded || (left(usedStrength) == 0 && left(usedEndurance) == 0)) && (!dietIncluded || left(usedDiet) == 0);
+
+  /// O primeiro item pedido que já não tem geração no mês.
+  String? itemOverLimit(AiPlanAnswers a) => a.wantsStrength && left(usedStrength) == 0
+      ? 'musculação'
+      : a.wantsEndurance && left(usedEndurance) == 0
+          ? 'endurance'
+          : a.wantsDiet && left(usedDiet) == 0
+              ? 'dieta'
+              : null;
+
+  /// "musculação 2 · endurance 3 · dieta 1", só os itens do plano.
+  String get quotaText => [
+        if (trainingIncluded) 'musculação ${left(usedStrength)}',
+        if (trainingIncluded) 'endurance ${left(usedEndurance)}',
+        if (dietIncluded) 'dieta ${left(usedDiet)}',
+      ].join(' · ');
 
   factory AiPlanAvailability.fromJson(Map<String, dynamic> j) => AiPlanAvailability(
         enabled: j['enabled'] as bool? ?? false,
@@ -228,6 +257,9 @@ class AiPlanAvailability {
         isAdult: j['isAdult'] as bool? ?? false,
         monthlyLimit: _int(j['monthlyLimit']) ?? 0,
         usedThisMonth: _int(j['usedThisMonth']) ?? 0,
+        usedStrength: _int(j['usedStrength']) ?? 0,
+        usedEndurance: _int(j['usedEndurance']) ?? 0,
+        usedDiet: _int(j['usedDiet']) ?? 0,
         hasRequestInProgress: j['hasRequestInProgress'] as bool? ?? false,
         consentVersion: j['consentVersion'] as String? ?? '',
       );

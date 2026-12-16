@@ -136,6 +136,22 @@ void main() {
       expect(has(const NavCounters()), isFalse);
       expect(has(const NavCounters(showMyPersonal: true)), isTrue);
     });
+
+    test('aluno: ordem de 15/12, Calendário com consultas e Solicitações em Profissionais', () {
+      const n = NavCounters(pendingRequests: 2, pendingAppointments: 3);
+      final entries = buildNavEntries(Roles.student, n);
+      expect([for (final e in entries) e is NavItem ? e.label : (e as NavGroup).label],
+          ['Início', 'Perfil', 'Calendário', 'Treinos', 'Minha dieta', 'Avaliação física', 'Profissionais']);
+      final calendar = entries.whereType<NavItem>().singleWhere((i) => i.href == '/calendario');
+      expect(calendar.badge, 3);
+      expect(isCurrent('/agenda', calendar), isTrue);
+      expect(isCurrent('/calendario', calendar), isTrue);
+      final pros = entries.whereType<NavGroup>().singleWhere((g) => g.key == 'profissionais');
+      expect([for (final i in pros.items) i.label], ['Personal', 'Nutricionista', 'Solicitações', 'Ranking']);
+      expect(pros.items.singleWhere((i) => i.href == '/solicitacoes').badge, 2);
+      // O personal continua com o grupo Agenda.
+      expect(buildNavEntries(Roles.personal, n).whereType<NavGroup>().any((g) => g.key == 'agenda'), isTrue);
+    });
   });
 
   group('regras portadas', () {
@@ -362,7 +378,7 @@ void main() {
         '/alunos/66666666-6666-6666-6666-666666666666/avaliacao/presencial',
         '/pacientes/77777777-7777-7777-7777-777777777777/avaliacao',
         '/avaliacao/88888888-8888-8888-8888-888888888888/apresentacao',
-        '/agenda', '/agenda?aluno=66666666-6666-6666-6666-666666666666&tipo=avaliacao', '/solicitacoes',
+        '/agenda', '/agenda?aluno=66666666-6666-6666-6666-666666666666&tipo=avaliacao', '/calendario', '/solicitacoes',
         '/endurance', '/endurance/atividades', '/endurance/zonas', '/endurance/relogios', '/treinos/endurance',
         '/endurance/atividades/99999999-9999-9999-9999-999999999999', '/endurance/treino/novo',
         '/endurance/treino/99999999-9999-9999-9999-999999999999', '/endurance/biblioteca/novo',

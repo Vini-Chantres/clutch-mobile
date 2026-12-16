@@ -479,7 +479,7 @@ void main() {
       expect(find.text('Semana aprovada'), findsOneWidget);
     });
 
-    testWidgets('gaveta muda as séries e aprova a sessão', (tester) async {
+    testWidgets('gaveta sem treino montado aprova com os exercícios gerados', (tester) async {
       Map<String, dynamic>? saved;
       await pump(tester, 'personal', 'a1', (r) {
         final path = r.url.path;
@@ -500,8 +500,8 @@ void main() {
       await tester.tap(find.text('Força geral'));
       await tester.pumpAndSettle();
       expect(find.text('Agachamento No Smith'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Mais séries'));
-      await tester.pump();
+      expect(find.text('3 × 8–12 · RIR 2'), findsOneWidget);
+      expect(find.text('Montar treino'), findsOneWidget);
       final approve = find.descendant(of: find.byType(SeasonSessionEditor), matching: find.text('Aprovar'));
       await tester.ensureVisible(approve);
       await tester.pump();
@@ -510,7 +510,9 @@ void main() {
       expect(saved!['action'], 'approve');
       expect(saved!['key'], '1|musc|0');
       expect(saved!['day'], 1);
-      expect(((saved!['content'] as Map)['exercises'] as List).single['sets'], 4);
+      expect(((saved!['content'] as Map)['exercises'] as List).single['sets'], 3);
+      expect((saved!['content'] as Map)['routine'], isNull);
+      expect(saved!['applySwapsToNextWeeks'], isFalse);
       expect(find.byType(SeasonSessionEditor), findsNothing);
       expect(tester.takeException(), isNull);
     });

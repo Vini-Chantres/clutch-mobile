@@ -2,16 +2,23 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:provider/provider.dart';
+
+import '../../api/api_client.dart';
 import '../../api/api_result.dart';
 import '../../api/season_api.dart';
+import '../../api/training_api.dart';
 import '../../season/season_models.dart';
+import '../../season/season_session_routine.dart';
 import '../../season/season_training_models.dart';
+import '../../training/training_models.dart' show Exercise, RoutineInput, WorkoutPlan;
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/form.dart';
 import '../../widgets/side_drawer.dart';
 import '../../widgets/training/perf_parts.dart';
+import '../plan_builder/plan_builder.dart';
 import 'season_ui.dart';
 
 /// `SeasonTrainings.razor`: aba Treinos (fase 2). Semanas, dias e sessões com estado; o personal
@@ -301,7 +308,7 @@ class _SeasonTrainingsState extends State<SeasonTrainings> {
   }
 }
 
-/// `SeasonSessionDrawer.razor`: dia, adiar, trocar exercício (só do mesmo padrão), séries, RIR,
+/// `SeasonSessionDrawer.razor`: dia, adiar, treino de musculação no montador da Biblioteca,
 /// blocos e zona, recado, pular, voltar ao gerado, salvar rascunho ou aprovar. Fecha devolvendo a semana.
 class SeasonSessionEditor extends StatefulWidget {
   const SeasonSessionEditor({
@@ -327,15 +334,14 @@ class SeasonSessionEditor extends StatefulWidget {
 
 class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
   late final SeasonTrainingSession _s = widget.session;
-  late final List<SeasonTrainingExercise> _exercises = [...?_s.exercises];
+  late List<SeasonTrainingExercise> _exercises = [...?_s.exercises];
   late final List<SeasonBlock> _blocks = [...?_s.blocks];
   late final int _offset = _s.fromWeek == null ? 0 : 7;
   late int _day = _s.day + _offset;
   late final TextEditingController _note = TextEditingController(text: _s.note);
-  final Map<String, String> _swaps = {};
-  List<SeasonExerciseOption>? _options;
-  int? _swapAt;
-  bool _swapNext = true, _busy = false;
+  late RoutineInput? _routine = _s.routine;
+  List<Exercise>? _catalog;
+  bool _routineChanged = false, _swapNext = true, _busy = false, _loadingCatalog = false;
   String? _error;
 
   @override
@@ -344,43 +350,35 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
     super.dispose();
   }
 
-  Future<void> _toggleSwap(int i) async {
-    setState(() {
-      _swapAt = _swapAt == i ? null : i;
-      _options = null;
-    });
-    if (_swapAt == null) return;
-    final result = await widget.api.exerciseOptions(_exercises[i].pattern);
-    if (mounted) setState(() => _options = result.isSuccess ? result.value : const []);
-  }
-
-  void _swap(int i, SeasonExerciseOption o) {
-    final current = _exercises[i];
-    // Trocar de novo (A→B→C) grava A→C: a troca parte sempre do exercício que estava na sessão.
-    if (current.exerciseId case final id?) {
-      final original = _swaps.entries.where((e) => e.value == id).firstOrNull?.key ?? id;
-      _swaps[original] = o.id;
+  /// O mesmo montador da Biblioteca, em tela cheia; volta com o rascunho ou nulo.
+  Future<void> _openBuilder() async {
+    setState(() => _error = null);
+    if (_catalog == null) {
+      setState(() => _loadingCatalog = true);
+      final result = await TrainingApi(context.read<ApiClient>()).listExercises();
+      if (!mounted) return;
+      setState(() => _loadingCatalog = false);
+      if (!result.isSuccess) return setState(() => _error = result.error);
+      _catalog = result.value!;
     }
+    final catalog = _catalog!;
+    final plan = SeasonSessionRoutine.toPlan(_s.title, _routine, _exercises, catalog);
+    final draft = await Navigator.of(context).push<PlanDraft>(MaterialPageRoute(
+      builder: (_) => _SessionBuilderPage(title: _s.title, catalog: catalog, plan: plan),
+    ));
+    if (draft == null || !mounted) return;
+    final r = draft.toCreateRoutines().first;
     setState(() {
-      _exercises[i] = current.copyWith(exerciseId: o.id, name: o.name, clearKg: true);
-      _swapAt = null;
+      _routine = RoutineInput(
+        name: _s.title,
+        notes: r.notes,
+        studentTitle: r.studentTitle,
+        coverExerciseId: r.coverExerciseId,
+        exercises: r.exercises,
+      );
+      _exercises = SeasonSessionRoutine.summary(_routine!, catalog);
+      _routineChanged = true;
     });
-  }
-
-  Future<void> _add(String pattern, String name) async {
-    if (_exercises.length >= 15) return;
-    final options = await widget.api.exerciseOptions(pattern);
-    final first = options.isSuccess ? options.value!.firstOrNull : null;
-    if (!mounted) return;
-    setState(() => _exercises.add(SeasonTrainingExercise(
-      exerciseId: first?.id,
-      name: first?.name ?? name,
-      pattern: pattern,
-      patternName: name,
-      sets: 3,
-      reps: '8–12',
-      rir: 2,
-    )));
   }
 
   void _duration(int i, int delta) {
@@ -413,12 +411,14 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
       'key': _s.key,
       'action': action,
       'day': _day,
-      'content': _s.gym
-          ? {'exercises': [for (final e in _exercises) e.toRequest()], 'blocks': null}
-          : {'exercises': null, 'blocks': [for (final b in _blocks) b.toJson()]},
+      // Sem treino montado, a lista segue como foi gerada (ou ajustada antes): a API não perde a edição.
+      'content': !_s.gym
+          ? {'exercises': null, 'blocks': [for (final b in _blocks) b.toJson()]}
+          : _routine != null
+          ? {'exercises': null, 'blocks': null, 'routine': _routine!.toJson()}
+          : {'exercises': [for (final e in _exercises) e.toRequest()], 'blocks': null},
       'note': _note.text.trim().isEmpty ? null : _note.text.trim(),
-      'applySwapsToNextWeeks': _swapNext && _swaps.isNotEmpty,
-      'swaps': [for (final e in _swaps.entries) {'fromExerciseId': e.key, 'toExerciseId': e.value}],
+      'applySwapsToNextWeeks': _routineChanged && _swapNext,
     });
     if (!mounted) return;
     setState(() => _busy = false);
@@ -466,19 +466,25 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
         if (_s.gym) ...[
           Text('Exercícios', style: h4),
           const SizedBox(height: AppSpace.x1),
-          for (final (i, e) in _exercises.indexed) _exercise(context, i, e, label),
-          Wrap(spacing: AppSpace.x1, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text('+ exercício:', style: label),
-            for (final (id, name) in seasonPatterns) PerfChip(label: name, selected: false, onTap: () => _add(id, name)),
-          ]),
-          if (_swaps.isNotEmpty)
+          for (final e in _exercises) _exercise(context, e),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PerfButton(label: _routine == null ? 'Montar treino' : 'Editar treino', onTap: _busy || _loadingCatalog ? null : _openBuilder),
+          ),
+          if (_loadingCatalog) Text('Carregando o catálogo…', style: label),
+          if (_routineChanged) ...[
+            Text('Treino montado. Salve o rascunho ou aprove para gravar.', style: TextStyle(color: c.text, fontSize: 13)),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               value: _swapNext,
               onChanged: (v) => setState(() => _swapNext = v ?? false),
-              title: Text('Usar as trocas também nas próximas semanas de ${widget.modalityName}', style: TextStyle(color: c.textMuted, fontSize: 13)),
+              title: Text(
+                'Usar as trocas de exercício (no mesmo padrão de movimento) também nas próximas semanas de ${widget.modalityName}',
+                style: TextStyle(color: c.textMuted, fontSize: 13),
+              ),
             ),
+          ],
         ] else ...[
           Text.rich(TextSpan(children: [
             const TextSpan(text: 'Blocos · total '),
@@ -529,43 +535,13 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
     ),
   );
 
-  Widget _exercise(BuildContext context, int i, SeasonTrainingExercise e, TextStyle label) {
+  /// Resumo do exercício: o treino se edita no montador.
+  Widget _exercise(BuildContext context, SeasonTrainingExercise e) {
     final c = context.colors;
+    final kg = e.targetKg == null ? '' : ' · ${seasonNumber(e.targetKg!, 1)} kg';
     return _box(context, [
-      Row(children: [
-        Expanded(child: Text(e.name, style: TextStyle(color: c.text, fontSize: 14, fontWeight: FontWeight.w600))),
-        PerfButton(label: 'Trocar', quiet: true, expanded: _swapAt == i, onTap: () => _toggleSwap(i)),
-      ]),
-      if (_swapAt == i)
-        Wrap(spacing: AppSpace.x1, children: [
-          if (_options == null)
-            Text('Carregando…', style: label)
-          else if (!_options!.any((o) => o.id != e.exerciseId))
-            Text('Sem outro do mesmo padrão no catálogo', style: label)
-          else
-            for (final o in _options!.where((o) => o.id != e.exerciseId)) PerfChip(label: o.name, selected: false, onTap: () => _swap(i, o)),
-        ]),
-      Wrap(spacing: AppSpace.x2, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        _kv('Séries', label, SeasonStepper(
-          value: '${e.sets}',
-          label: 'séries',
-          onMinus: () => setState(() => _exercises[i] = e.copyWith(sets: (e.sets - 1).clamp(1, 8))),
-          onPlus: () => setState(() => _exercises[i] = e.copyWith(sets: (e.sets + 1).clamp(1, 8))),
-        )),
-        _kv('Reps', label, Text(e.reps, style: mono(context, size: 13, weight: FontWeight.w600, color: c.text))),
-        _kv('RIR', label, SeasonStepper(
-          value: '${e.rir}',
-          label: 'RIR',
-          onMinus: () => setState(() => _exercises[i] = e.copyWith(rir: (e.rir - 1).clamp(0, 5))),
-          onPlus: () => setState(() => _exercises[i] = e.copyWith(rir: (e.rir + 1).clamp(0, 5))),
-        )),
-        if (e.percent1Rm != null && e.targetKg != null)
-          Text.rich(TextSpan(children: [
-            TextSpan(text: '${e.percent1Rm} % 1RM · ${seasonNumber(e.targetKg!, 1)}'),
-            TextSpan(text: ' kg', style: TextStyle(fontSize: 13 * .4 + 3, color: c.textMuted)),
-          ]), style: mono(context, size: 13, color: c.text)),
-        _remove('Remover ${e.name}', () => setState(() => _exercises.removeAt(i))),
-      ]),
+      Text(e.name, style: TextStyle(color: c.text, fontSize: 14, fontWeight: FontWeight.w600)),
+      Text('${e.sets} × ${e.reps} · RIR ${e.rir}$kg', style: mono(context, size: 12, color: c.textMuted)),
     ]);
   }
 
@@ -640,4 +616,36 @@ class SeasonStepper extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// O montador da Biblioteca em tela cheia para a sessão (uma rotina só).
+class _SessionBuilderPage extends StatelessWidget {
+  const _SessionBuilderPage({required this.title, required this.catalog, required this.plan});
+
+  final String title;
+  final List<Exercise> catalog;
+  final WorkoutPlan plan;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(AppSpace.x2),
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PerfButton(label: '‹ Voltar à sessão', onTap: () => Navigator.of(context).pop()),
+          ),
+          const SizedBox(height: AppSpace.x2),
+          PlanBuilder(
+            catalog: catalog,
+            singleRoutine: true,
+            editPlan: plan,
+            title: 'Treino: $title',
+            onSave: (draft) => Navigator.of(context).pop(draft),
+          ),
+        ],
+      ),
+    ),
+  );
 }

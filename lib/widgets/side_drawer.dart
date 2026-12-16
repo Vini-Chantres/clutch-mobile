@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/motion.dart';
@@ -54,6 +55,35 @@ class _Drawer extends StatefulWidget {
 class _DrawerState extends State<_Drawer> {
   bool _expanded = false;
 
+  // Um botão da gaveta que troca de página (`context.go`) muda a tela por baixo dela. No site a
+  // gaveta faz parte da página e some junto; aqui ela fecha quando o caminho muda.
+  GoRouter? _router;
+  String? _path;
+
+  String? get _currentPath => _router?.routerDelegate.currentConfiguration.uri.path;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_router != null) return;
+    _router = GoRouter.maybeOf(context);
+    _path = _currentPath;
+    _router?.routerDelegate.addListener(_onRoute);
+  }
+
+  void _onRoute() {
+    if (!mounted || _currentPath == _path) return;
+    _router!.routerDelegate.removeListener(_onRoute);
+    final route = ModalRoute.of(context);
+    if (route != null && route.isActive) Navigator.of(context).removeRoute(route);
+  }
+
+  @override
+  void dispose() {
+    _router?.routerDelegate.removeListener(_onRoute);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -66,8 +96,10 @@ class _DrawerState extends State<_Drawer> {
         duration: AppMotion.of(context, AppMotion.drawer),
         curve: AppMotion.drawerCurve,
         width: _expanded || width < 560 ? width : 560,
-        decoration: const BoxDecoration(
-          boxShadow: [BoxShadow(color: Color(0x73000000), offset: Offset(-20, 0), blurRadius: 60)],
+        // A cor de fundo pinta por cima da sombra: sem ela, a sombra borrada escurece o próprio painel.
+        decoration: BoxDecoration(
+          color: c.surface,
+          boxShadow: const [BoxShadow(color: Color(0x73000000), offset: Offset(-20, 0), blurRadius: 60)],
         ),
         child: SafeArea(
           left: false,

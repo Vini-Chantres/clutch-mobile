@@ -8,6 +8,7 @@ import 'package:clutch/pages/links/former_clients_drawer.dart';
 import 'package:clutch/theme/app_theme.dart';
 import 'package:clutch/widgets/side_drawer.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -119,5 +120,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Expandir para a tela inteira'), findsNothing);
     expect(find.bySemanticsLabel('Fechar'), findsWidgets);
+  });
+
+  testWidgets('gaveta fecha quando um botão dela troca de página', (tester) async {
+    final router = GoRouter(routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, _) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => showSideDrawer<void>(context,
+                  title: 'Ficha',
+                  builder: (sheet) =>
+                      TextButton(onPressed: () => sheet.go('/temporada'), child: const Text('Temporada'))),
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      ),
+      GoRoute(path: '/temporada', builder: (_, _) => const Scaffold(body: Text('página da temporada'))),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(theme: buildTheme(Brightness.dark), routerConfig: router));
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Temporada'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ficha'), findsNothing, reason: 'a gaveta não fica por cima da página nova');
+    expect(find.text('página da temporada'), findsOneWidget);
   });
 }

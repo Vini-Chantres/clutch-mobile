@@ -710,6 +710,8 @@ class _MonthGrid extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 48),
             color: isSelected ? c.surface2 : c.surface,
             child: Stack(
+              // Número no centro mesmo sem marcador, como o `align-items: center` do site.
+              alignment: Alignment.topCenter,
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 3),

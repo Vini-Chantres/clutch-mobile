@@ -22,9 +22,15 @@ import 'terms_gate.dart';
 /// botão do menu à direita; o menu abre como painel logo abaixo da faixa e fecha ao
 /// escolher um item. O conteúdo rola por baixo.
 class MainShell extends StatefulWidget {
-  const MainShell({super.key, required this.location, required this.child});
+  const MainShell({super.key, required this.location, String? href, this.navigatorKey, required this.child})
+      : href = href ?? location;
 
+  /// Só o caminho, para o menu e as regras; [href] leva a query junto, para o voltar.
   final String location;
+  final String href;
+
+  /// Navegador das telas (o do `ShellRoute`): o voltar deixa a tela de cima decidir primeiro.
+  final GlobalKey<NavigatorState>? navigatorKey;
   final Widget child;
 
   @override
@@ -33,6 +39,12 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   bool _menuOpen = false;
+
+  // Voltar do Android. O app troca de tela com `context.go`, que não empilha nada, e o voltar
+  // fechava o app em qualquer tela. O histórico fica aqui: voltar leva à tela anterior, sem
+  // histórico vai ao início, e só no início o app fecha.
+  final _history = <String>[];
+  String? _returningTo;
   StreamSubscription<(String, String)>? _billing;
 
   /// Telas que o profissional sem plano ainda alcança: as de cobrança e o perfil.
@@ -129,6 +141,39 @@ class _MainShellState extends State<MainShell> {
     super.didUpdateWidget(old);
     // Navegou (inclusive pelo voltar do sistema): o menu fecha, como o clique no APP.
     if (old.location != widget.location && _menuOpen) _menuOpen = false;
+    if (old.href == widget.href) return;
+    if (_returningTo == widget.href) {
+      _returningTo = null;
+    } else {
+      _returningTo = null;
+      if (_history.isEmpty || _history.last != old.href) _history.add(old.href);
+      // ponytail: 50 telas bastam para o voltar; as mais antigas saem.
+      if (_history.length > 50) _history.removeAt(0);
+    }
+  }
+
+  Future<bool> _onBack() async {
+    // Diálogo ou gaveta por cima: o navegador fecha ela, como antes.
+    if (ModalRoute.of(context)?.isCurrent == false) return false;
+    if (_menuOpen) {
+      setState(() => _menuOpen = false);
+      return true;
+    }
+    // A tela pode segurar a saída (envio em andamento, mudança sem salvar): ela decide primeiro.
+    final screen = widget.navigatorKey?.currentState;
+    if (screen != null && await screen.maybePop()) return true;
+    if (!mounted) return true;
+    while (_history.isNotEmpty) {
+      final previous = _history.removeLast();
+      if (previous == widget.href) continue;
+      _returningTo = previous;
+      context.go(previous);
+      return true;
+    }
+    if (widget.location == '/inicio') return false;
+    _returningTo = '/inicio';
+    context.go('/inicio');
+    return true;
   }
 
   void _go(String href) {
@@ -154,6 +199,8 @@ class _MainShellState extends State<MainShell> {
     // As telas da agenda e das solicitações acertam os badges por aqui.
     return ChangeNotifierProvider.value(
       value: _pending,
+      child: BackButtonListener(
+      onBackButtonPressed: _onBack,
       child: PopScope(
       // Voltar com o menu aberto fecha o menu primeiro (Jakob: o voltar desfaz o último gesto).
       canPop: !_menuOpen,
@@ -228,6 +275,7 @@ class _MainShellState extends State<MainShell> {
             ),
           ],
         ),
+      ),
       ),
       ),
     );

@@ -6,7 +6,7 @@ import 'legal_block.dart';
 const kTermsBlocks = <LegalBlock>[
   LegalBlock.h1('Termos de Uso'),
   LegalBlock.version('Vigente desde `4 de novembro de 2026` · versão `2026-11-04`'),
-  LegalBlock.p('Estes termos regem o uso do CLUTCH, operado por **[RAZÃO SOCIAL]**, CNPJ `[CNPJ]`. Ao criar uma conta, você declara que leu e aceita estes termos e a {Política de Privacidade|privacidade}.'),
+  LegalBlock.p('Estes termos regem o uso do CLUTCH, operado por **DOKIMOS TECNOLOGIA LTDA**, CNPJ `70.637.980/0001-13`. Ao criar uma conta, você declara que leu e aceita estes termos e a {Política de Privacidade|privacidade}.'),
   LegalBlock.h2('1. O que é o CLUTCH'),
   LegalBlock.p('O CLUTCH é uma plataforma que conecta alunos, personal trainers, nutricionistas e academias para montar treinos, registrar a execução, fazer avaliações, acompanhar a evolução e organizar a agenda. O CLUTCH é uma ferramenta: ele não presta serviço de educação física, nutrição ou medicina, e não substitui consulta nem avaliação de um profissional de saúde.'),
   LegalBlock.h2('2. Conta'),
@@ -25,7 +25,7 @@ const kTermsBlocks = <LegalBlock>[
   LegalBlock.item('Alguns recursos exigem assinatura paga. Preço, ciclo de cobrança e recursos de cada plano aparecem na tela de Planos antes da contratação.', depth: 1),
   LegalBlock.item('Os pagamentos são processados pela AbacatePay. A assinatura renova ao fim de cada ciclo até ser cancelada.', depth: 1),
   LegalBlock.item('Você pode cancelar a qualquer momento em Minha assinatura. O cancelamento interrompe as próximas cobranças, e o acesso continua até o fim do período já pago.', depth: 1),
-  LegalBlock.item('Na primeira contratação, você pode desistir em até 7 dias e receber o valor pago de volta, como garante o Código de Defesa do Consumidor (art. 49). Para isso, escreva para {[E-MAIL DE CONTATO]|mailto:[E-MAIL DE CONTATO]}.', depth: 1),
+  LegalBlock.item('Na primeira contratação, você pode desistir em até 7 dias e receber o valor pago de volta, como garante o Código de Defesa do Consumidor (art. 49). Para isso, escreva para {contato@clutch.app.br|mailto:contato@clutch.app.br}.', depth: 1),
   LegalBlock.item('Períodos de teste, quando oferecidos, mostram a data em que a cobrança começa.', depth: 1),
   LegalBlock.h2('7. O que não é permitido'),
   LegalBlock.item('usar a conta de outra pessoa ou criar contas falsas;', depth: 1),
@@ -35,7 +35,7 @@ const kTermsBlocks = <LegalBlock>[
   LegalBlock.h2('8. Seu conteúdo'),
   LegalBlock.p('Fotos, avaliações, textos e registros que você envia continuam seus. Você nos autoriza a armazená-los e exibi-los somente para prestar o serviço — por exemplo, mostrar sua avaliação de um profissional no perfil público dele. Avaliações passam por moderação e podem ser removidas se violarem estes termos.'),
   LegalBlock.h2('9. Propriedade intelectual'),
-  LegalBlock.p('A marca, o software, o design e o catálogo de exercícios do CLUTCH pertencem a [RAZÃO SOCIAL] ou aos seus licenciantes. Você recebe uma licença pessoal, não exclusiva e intransferível para usar o app.'),
+  LegalBlock.p('A marca, o software, o design e o catálogo de exercícios do CLUTCH pertencem a DOKIMOS TECNOLOGIA LTDA ou aos seus licenciantes. Você recebe uma licença pessoal, não exclusiva e intransferível para usar o app.'),
   LegalBlock.h2('10. Disponibilidade e responsabilidade'),
   LegalBlock.p('Trabalhamos para manter o CLUTCH disponível e seguro, mas podem ocorrer interrupções para manutenção ou por falhas de terceiros. Na extensão permitida pela lei, o CLUTCH não responde por resultados físicos, lesões ou danos decorrentes de prescrições feitas por profissionais ou do uso do app sem orientação adequada.'),
   LegalBlock.h2('11. Suspensão e encerramento'),
@@ -45,7 +45,7 @@ const kTermsBlocks = <LegalBlock>[
   LegalBlock.h2('13. Lei aplicável e foro'),
   LegalBlock.p('Estes termos seguem as leis do Brasil, em especial o Código de Defesa do Consumidor, o Marco Civil da Internet e a LGPD. Fica eleito o foro do domicílio do consumidor.'),
   LegalBlock.h2('14. Contato'),
-  LegalBlock.p('[RAZÃO SOCIAL] · CNPJ `[CNPJ]` · [ENDEREÇO COMPLETO] · {[E-MAIL DE CONTATO]|mailto:[E-MAIL DE CONTATO]}'),
+  LegalBlock.p('DOKIMOS TECNOLOGIA LTDA · CNPJ `70.637.980/0001-13` · Rua Wilson Pedro Speridião, 270 - Bauru/SP · {contato@clutch.app.br|mailto:contato@clutch.app.br}'),
 ];
 
 const kPrivacyBlocks = <LegalBlock>[
@@ -53,7 +53,7 @@ const kPrivacyBlocks = <LegalBlock>[
   LegalBlock.version('Vigente desde `4 de novembro de 2026` · versão `2026-11-04`'),
   LegalBlock.p('Esta política explica quais dados pessoais o CLUTCH trata, por que, com quem eles são compartilhados e como você exerce seus direitos, conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD).'),
   LegalBlock.h2('1. Quem é o controlador'),
-  LegalBlock.p('O CLUTCH é operado por **[RAZÃO SOCIAL]**, CNPJ `[CNPJ]`, com sede em [ENDEREÇO COMPLETO] (“CLUTCH”, “nós”). Encarregado pelo tratamento de dados (DPO): [NOME DO ENCARREGADO] — {[E-MAIL DO ENCARREGADO]|mailto:[E-MAIL DO ENCARREGADO]}.'),
+  LegalBlock.p('O CLUTCH é operado por **DOKIMOS TECNOLOGIA LTDA**, CNPJ `70.637.980/0001-13`, com sede em Rua Wilson Pedro Speridião, 270 - Bauru/SP (“CLUTCH”, “nós”). Encarregado pelo tratamento de dados (DPO): DOKIMOS TECNOLOGIA LTDA — {contato@clutch.app.br|mailto:contato@clutch.app.br}.'),
   LegalBlock.p('Quando um personal trainer, nutricionista ou academia usa o CLUTCH para acompanhar você, ele também decide sobre os dados do acompanhamento (prescrições, avaliações, dietas) e responde por eles como controlador, junto com o CLUTCH.'),
   LegalBlock.h2('2. Dados que tratamos'),
   LegalBlock.item('**Cadastro:** nome, e-mail, WhatsApp, tipo de conta e senha (guardada só como hash, nunca em texto). No login com Google ou Microsoft, recebemos nome, e-mail e o identificador da conta no provedor.', depth: 1),
@@ -101,11 +101,11 @@ const kPrivacyBlocks = <LegalBlock>[
   LegalBlock.item('saber com quem compartilhamos seus dados;', depth: 1),
   LegalBlock.item('revogar o consentimento, ciente de que sem os dados de saúde o acompanhamento não funciona;', depth: 1),
   LegalBlock.item('reclamar à Autoridade Nacional de Proteção de Dados (ANPD).', depth: 1),
-  LegalBlock.p('Para exercer qualquer direito, escreva para {[E-MAIL DO ENCARREGADO]|mailto:[E-MAIL DO ENCARREGADO]} a partir do e-mail da sua conta. Respondemos em até 15 dias.'),
+  LegalBlock.p('Para exercer qualquer direito, escreva para {contato@clutch.app.br|mailto:contato@clutch.app.br} a partir do e-mail da sua conta. Respondemos em até 15 dias.'),
   LegalBlock.h2('11. Idade mínima'),
   LegalBlock.p('O CLUTCH é destinado a maiores de 18 anos. Menores de idade só podem usar o serviço com autorização e acompanhamento do responsável legal.'),
   LegalBlock.h2('12. Alterações'),
   LegalBlock.p('Podemos atualizar esta política. Mudanças relevantes serão avisadas no app ou por e-mail antes de valer, e a data no topo indica a versão vigente.'),
   LegalBlock.h2('13. Contato'),
-  LegalBlock.p('Dúvidas sobre privacidade: {[E-MAIL DO ENCARREGADO]|mailto:[E-MAIL DO ENCARREGADO]}. Demais assuntos: {[E-MAIL DE CONTATO]|mailto:[E-MAIL DE CONTATO]}. Veja também os {Termos de Uso|termos}.'),
+  LegalBlock.p('Dúvidas sobre privacidade: {contato@clutch.app.br|mailto:contato@clutch.app.br}. Demais assuntos: {contato@clutch.app.br|mailto:contato@clutch.app.br}. Veja também os {Termos de Uso|termos}.'),
 ];

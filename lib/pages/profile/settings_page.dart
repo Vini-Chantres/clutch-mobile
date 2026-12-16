@@ -22,8 +22,8 @@ import '../../widgets/surfaces.dart';
 import '../system_pages.dart';
 import 'profile_widgets.dart';
 
-/// `LegalInfo.PrivacyEmail` do APP (ainda o marcador, igual ao site).
-const kPrivacyEmail = '[E-MAIL DO ENCARREGADO]';
+/// `LegalInfo.PrivacyEmail` do APP.
+const kPrivacyEmail = 'contato@clutch.app.br';
 
 /// Chave do "Permitir notificações" (a mesma do `rest-alert.js`). O alerta do fim do
 /// descanso (F3) lê esta preferência.

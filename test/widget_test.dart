@@ -386,4 +386,47 @@ void main() {
       }
     });
   }
+
+  testWidgets('voltar do Android volta à tela anterior; no início, sem histórico, fecha o app', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemorySessionStore()..stored = StoredSession('A1', 'R1', _user('student'));
+    await _pumpApp(tester, store, MockClient((_) async => http.Response('', 404)));
+    final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+    String here() => router.routerDelegate.currentConfiguration.uri.toString();
+    Future<bool> back() async {
+      final handled = await tester.binding.handlePopRoute();
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      return handled;
+    }
+
+    for (final path in ['/perfil', '/agenda?tipo=avaliacao', '/historico']) {
+      router.go(path);
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    // O menu aberto fecha primeiro, sem trocar de tela.
+    await tester.tap(find.bySemanticsLabel('Mostrar menu'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(await back(), isTrue);
+    expect(find.bySemanticsLabel('Mostrar menu'), findsOneWidget);
+    expect(here(), '/historico');
+
+    expect(await back(), isTrue);
+    expect(here(), '/agenda?tipo=avaliacao', reason: 'volta com a query');
+    expect(await back(), isTrue);
+    expect(here(), '/perfil');
+    expect(await back(), isTrue);
+    expect(here(), '/inicio');
+    expect(await back(), isFalse, reason: 'no início, sem histórico, o sistema fecha o app');
+
+    // Depois de fechar no início, a navegação segue normal: ir e voltar de novo.
+    router.go('/conquistas');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(await back(), isTrue);
+    expect(here(), '/inicio');
+  });
 }

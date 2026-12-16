@@ -151,6 +151,9 @@ GoRouter buildRouter(AuthState auth) {
     }
   }
 
+  // O navegador das telas do menu: o voltar do Android consulta a tela de cima dele.
+  final shellNavigator = GlobalKey<NavigatorState>();
+
   return GoRouter(
     initialLocation: '/inicio',
     refreshListenable: auth,
@@ -160,7 +163,9 @@ GoRouter buildRouter(AuthState auth) {
     routes: [
       GoRoute(path: '/', redirect: (_, _) => '/inicio'),
       ShellRoute(
-        builder: (context, state, child) => MainShell(location: state.uri.path, child: child),
+        navigatorKey: shellNavigator,
+        builder: (context, state, child) => MainShell(
+            location: state.uri.path, href: state.uri.toString(), navigatorKey: shellNavigator, child: child),
         routes: mainRoutes,
       ),
       ...otherRoutes,

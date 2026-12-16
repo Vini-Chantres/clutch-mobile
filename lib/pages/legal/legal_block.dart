@@ -102,7 +102,6 @@ TextSpan parseInline(BuildContext context, String text, TextStyle style) {
         style: TextStyle(color: c.accent, decoration: TextDecoration.underline, decorationColor: c.accent),
         recognizer: TapGestureRecognizer()
           ..onTap = () {
-            // Os e-mails ainda são marcadores ("[E-MAIL DE CONTATO]") até o lançamento.
             final uri = Uri.tryParse(href);
             if (href.startsWith('mailto:')) {
               if (uri != null) launchUrl(uri);

@@ -1,5 +1,6 @@
 package br.app.clutch
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// Fragment: o pedido de permissão do Health Connect (plugin health) precisa dele.
+class MainActivity : FlutterFragmentActivity()

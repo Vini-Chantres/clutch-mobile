@@ -8,5 +8,10 @@
 		<string>applinks:clutch.app.br</string>
 		<string>applinks:hml.clutch.app.br</string>
 	</array>
+	<!-- Apple Saúde: leitura dos treinos e da frequência cardíaca (precisa da capability HealthKit no App ID). -->
+	<key>com.apple.developer.healthkit</key>
+	<true/>
+	<key>com.apple.developer.healthkit.access</key>
+	<array/>
 </dict>
 </plist>

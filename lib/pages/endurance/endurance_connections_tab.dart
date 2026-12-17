@@ -152,6 +152,7 @@ class _EnduranceConnectionsTabState extends State<EnduranceConnectionsTab> {
   bool get _hasGarmin => (_connections ?? const []).any((x) => x.provider == 'garmin' && x.status == 'active');
 
   Future<void> _phoneSync() => _run(() async {
+        setState(() => _error = _note = null);
         final r = await _phone.sync(skipGarmin: _hasGarmin);
         if (!mounted) return;
         setState(() {
@@ -374,8 +375,6 @@ class _EnduranceConnectionsTabState extends State<EnduranceConnectionsTab> {
             ],
           )
         else ...[
-          if (providers.isEmpty)
-            EndCard(children: [Text('Nenhum relógio disponível para conexão direta por enquanto.', style: faint)]),
           for (final p in providers) _providerCard(context, p, connections.where((x) => x.provider == p.provider).firstOrNull),
           _phoneCard(context),
           EndCard(

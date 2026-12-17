@@ -107,7 +107,7 @@ class PhoneHealthSync {
     String? error;
     for (final w in workouts) {
       if (ownApps.contains(w.sourceId) || (skipGarmin && w.sourceId == garminApp)) continue;
-      final request = importRequest(w, heart, source);
+      final request = importRequest(w, heart, source, ios: ios);
       if (request == null) continue;
       final result = await _api.importActivity(request);
       if (!result.isSuccess) {
@@ -137,7 +137,7 @@ class PhoneHealthSync {
       };
 
   /// Monta o envio de um treino com a frequência cardíaca lida dentro dele (função pura).
-  static ImportEnduranceActivityRequest? importRequest(HealthDataPoint w, List<HealthDataPoint> heart, String source) {
+  static ImportEnduranceActivityRequest? importRequest(HealthDataPoint w, List<HealthDataPoint> heart, String source, {bool ios = false}) {
     final value = w.value;
     if (value is! WorkoutHealthValue) return null;
     final sport = sportOf(value.workoutActivityType);
@@ -164,7 +164,8 @@ class PhoneHealthSync {
       elapsedSeconds: elapsed,
       distanceMeters: distance == null || distance <= 0 ? null : distance.toDouble(),
       calories: value.totalEnergyBurned,
-      deviceName: w.deviceModel ?? (w.sourceName.isEmpty ? null : w.sourceName),
+      // No Android o `sourceName` é o pacote (com.xxx); só o modelo do aparelho serve de nome.
+      deviceName: w.deviceModel ?? (ios && w.sourceName.isNotEmpty ? w.sourceName : null),
       heartRate: samples,
     );
   }

@@ -57,6 +57,7 @@ const List<AppPage> kPages = [
   AppPage('Início', ['/inicio'], phase: 2),
   AppPage('Perfil', ['/perfil'], phase: 2),
   AppPage('Configurações', ['/configuracoes'], phase: 2),
+  AppPage('Relógios', ['/configuracoes/relogios'], roles: [_s, _p], phase: 7),
   AppPage('Notificações', ['/notificacoes'], phase: 2),
   AppPage('Vínculos', ['/vinculos'], roles: [_s, _p, _n], phase: 2),
   AppPage('Meu personal', ['/meu-personal'], roles: [_s, _n], phase: 2),

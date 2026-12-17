@@ -7,7 +7,6 @@ import '../../theme/tokens.dart';
 import '../../widgets/training/perf_parts.dart';
 import 'endurance_activities_tab.dart';
 import 'endurance_calendar_tab.dart';
-import 'endurance_connections_tab.dart';
 import 'endurance_zones_tab.dart';
 
 /// `EnduranceHub.razor`: corpo do Endurance (seções + conteúdo), usado em /endurance, na aba
@@ -20,8 +19,6 @@ class EnduranceHub extends StatefulWidget {
     this.tab,
     this.baseHref,
     this.heading = true,
-    this.ticket,
-    this.callbackError,
   });
 
   /// Aluno que o personal está acompanhando; nulo = o próprio usuário.
@@ -36,11 +33,8 @@ class EnduranceHub extends StatefulWidget {
   /// Título "Endurance" — some quando a tela já tem o próprio.
   final bool heading;
 
-  /// Volta do OAuth do relógio: ticket cifrado e erro.
-  final String? ticket, callbackError;
-
-  /// A biblioteca do personal mora em "Biblioteca de treinos", aba Endurance.
-  static const tabs = [('calendario', 'Calendário'), ('atividades', 'Atividades'), ('zonas', 'Zonas'), ('conexoes', 'Relógios')];
+  /// A biblioteca do personal mora em "Biblioteca de treinos", aba Endurance; os relógios, em Configurações.
+  static const tabs = [('calendario', 'Calendário'), ('atividades', 'Atividades'), ('zonas', 'Zonas')];
 
   @override
   State<EnduranceHub> createState() => _EnduranceHubState();
@@ -86,8 +80,6 @@ class _EnduranceHubState extends State<EnduranceHub> {
         switch (_current) {
           'atividades' => EnduranceActivitiesTab(key: ValueKey('a$owner'), ownerId: owner),
           'zonas' => EnduranceZonesTab(key: ValueKey('z$owner'), ownerId: owner),
-          'conexoes' => EnduranceConnectionsTab(
-              key: ValueKey('c$owner'), ownerId: owner, ticket: widget.ticket, callbackError: widget.callbackError),
           _ => EnduranceCalendarTab(key: ValueKey('k$owner'), ownerId: owner, isPersonal: isPersonal),
         },
       ],

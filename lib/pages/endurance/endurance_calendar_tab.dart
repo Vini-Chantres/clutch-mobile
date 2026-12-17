@@ -553,7 +553,7 @@ class WatchActions extends StatelessWidget {
         Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
           AppButton.primary(label: 'Iniciar no app', icon: const AppIcon('play', size: 20), onPressed: () => go('/endurance/executar/${workout.id}')),
           if (!watch.connected)
-            AppButton(label: 'Conectar relógio', icon: const AppIcon('watch', size: 20), onPressed: () => go('/endurance/conexoes'))
+            AppButton(label: 'Conectar relógio', icon: const AppIcon('watch', size: 20), onPressed: () => go('/configuracoes/relogios'))
           else if (watch.sendEnabled && watch.inWindow && (watch.status == null || watch.status == 'failed'))
             AppButton(
               label: watch.status == 'failed' ? 'Tentar enviar de novo' : 'Enviar para o relógio',

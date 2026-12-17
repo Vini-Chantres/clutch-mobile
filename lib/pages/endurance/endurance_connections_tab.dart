@@ -20,12 +20,15 @@ import 'endurance_ui.dart';
 /// OAuth), preferências, histórico e desconectar. O profissional vê só o estado e a última
 /// sincronização.
 class EnduranceConnectionsTab extends StatefulWidget {
-  const EnduranceConnectionsTab({super.key, this.ownerId, this.ticket, this.callbackError, this.openUrl, this.phoneHealth});
+  const EnduranceConnectionsTab({super.key, this.ownerId, this.ticket, this.callbackError, this.provider, this.openUrl, this.phoneHealth});
 
   final String? ownerId;
 
   /// Ticket que o callback do provedor devolveu (`?concluir=`) e o erro (`?erro=`).
   final String? ticket, callbackError;
+
+  /// Marca do ticket (`?provedor=`); a API antiga não manda e só tinha Garmin.
+  final String? provider;
 
   /// Abre a página do provedor; injetável para os testes.
   final Future<void> Function(Uri url)? openUrl;
@@ -36,7 +39,7 @@ class EnduranceConnectionsTab extends StatefulWidget {
   /// Mesma versão do texto no servidor (`DeviceIntegrationService.ConsentVersion`).
   static const consentVersion = '2026-11-21';
 
-  static String providerName(String provider) => switch (provider) { 'garmin' => 'Garmin', _ => provider };
+  static String providerName(String provider) => switch (provider) { 'garmin' => 'Garmin', 'polar' => 'Polar', 'wahoo' => 'Wahoo', _ => provider };
 
   static String statusName(String status) => switch (status) {
         'active' => 'Conectado',
@@ -81,11 +84,10 @@ class _EnduranceConnectionsTabState extends State<EnduranceConnectionsTab> {
     if (err != null) _error = err == 'negado' ? 'A conexão foi cancelada no relógio.' : 'O pedido de conexão expirou. Tente de novo.';
     final ticket = widget.ticket;
     if (ticket != null && ticket.isNotEmpty) {
-      // O provedor vem no próprio ticket do servidor; hoje só há Garmin.
-      final done = await _api.completeDeviceConnection('garmin', ticket);
+      final done = await _api.completeDeviceConnection(widget.provider ?? 'garmin', ticket);
       if (!mounted) return;
       if (done.isSuccess) {
-        _note = 'Relógio conectado. As atividades dos últimos 90 dias chegam nos próximos minutos.';
+        _note = 'Relógio conectado. As atividades chegam sozinhas nos próximos minutos.';
       } else {
         _error = done.error;
       }
@@ -381,7 +383,7 @@ class _EnduranceConnectionsTabState extends State<EnduranceConnectionsTab> {
             head: cardHead(context, 'Sem integração? Use arquivo FIT'),
             children: [
               Text(
-                  'Qualquer relógio exporta o arquivo da atividade. Envie pela aba Atividades; o treino vai para o relógio pelo botão '
+                  'Qualquer relógio exporta o arquivo da atividade. Envie pela aba Atividades do Endurance; o treino vai para o relógio pelo botão '
                   '"Baixar para o relógio (FIT)".',
                   style: TextStyle(color: c.textMuted, fontSize: 14)),
               Align(

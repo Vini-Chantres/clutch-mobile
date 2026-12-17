@@ -113,6 +113,10 @@ String? guard(AuthState auth, {required String location, required String? patter
     case '/c/:code':
       final code = Uri.parse(location).pathSegments.last;
       return Uri(path: '/register', queryParameters: {'invite': Uri.decodeComponent(code)}).toString();
+    // Relógios saíram do Endurance para Configurações (17/12/2026): links antigos seguem valendo.
+    case '/endurance/:tab' || '/treinos/endurance/:enduranceTab' when Uri.parse(location).pathSegments.last == 'conexoes':
+      final old = Uri.parse(location);
+      return Uri(path: '/configuracoes/relogios', query: old.query.isEmpty ? null : old.query).toString();
     // Login social não existe no app nativo (igual ao MAUI): o retorno cai no login.
     case '/auth/external-callback':
       return '/login';

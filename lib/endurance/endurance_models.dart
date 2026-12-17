@@ -860,6 +860,56 @@ class TrackPoint {
   Json toJson() => {'t': t, 'lat': lat, 'lon': lon, 'alt': alt, 'acc': acc, 'resumed': resumed};
 }
 
+/// Treino lido no Health Connect / Apple Saúde (`ImportActivityRequest` da API).
+class ImportEnduranceActivityRequest {
+  const ImportEnduranceActivityRequest({
+    required this.source,
+    required this.externalId,
+    required this.sport,
+    this.variant,
+    this.name,
+    required this.startedAt,
+    required this.timeZoneOffsetMinutes,
+    required this.elapsedSeconds,
+    this.distanceMeters,
+    this.calories,
+    this.deviceName,
+    this.heartRate = const [],
+  });
+
+  /// Mesma versão do consentimento dos relógios (`DeviceIntegrationService.ConsentVersion`).
+  static const consentVersion = '2026-11-21';
+
+  final String source, externalId, sport;
+  final String? variant, name, deviceName;
+  final DateTime startedAt;
+  final int timeZoneOffsetMinutes, elapsedSeconds;
+  final double? distanceMeters;
+  final int? calories;
+  final List<HeartRateSample> heartRate;
+
+  Json toJson() => {
+        'source': source,
+        'externalId': externalId,
+        'consentVersion': consentVersion,
+        'sport': sport,
+        'variant': variant,
+        'name': name,
+        'startedAt': startedAt.toUtc().toIso8601String(),
+        'timeZoneOffsetMinutes': timeZoneOffsetMinutes,
+        'elapsedSeconds': elapsedSeconds,
+        'distanceMeters': distanceMeters,
+        'calories': calories,
+        'deviceName': deviceName,
+        'heartRate': heartRate.map((h) => {'t': h.t, 'bpm': h.bpm}).toList(),
+      };
+}
+
+class HeartRateSample {
+  const HeartRateSample(this.t, this.bpm);
+  final int t, bpm;
+}
+
 class EnduranceUploadResult {
   const EnduranceUploadResult(this.activityId, this.duplicate, this.linkedScheduledWorkoutId);
   final String activityId;

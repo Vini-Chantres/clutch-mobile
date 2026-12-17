@@ -28,6 +28,9 @@ dependencies:
   geolocator: ^14.0.1
   wakelock_plus: ^1.8.2
   file_picker: ^13.5.0
+  # Health Connect / Apple Saúde. Fixo na 13.3.2: a 14 exige compileSdk 37, que o SDK desta
+  # máquina e do runner ainda não tem. Subir junto com o SDK.
+  health: 13.3.2
 
 dev_dependencies:
   flutter_test:

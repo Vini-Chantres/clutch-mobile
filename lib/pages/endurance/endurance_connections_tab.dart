@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../api/api_client.dart';
 import '../../api/endurance_api.dart';
 import '../../endurance/endurance_models.dart';
+import '../../endurance/phone_health.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/app_icon.dart';
@@ -19,20 +20,26 @@ import 'endurance_ui.dart';
 /// OAuth), preferências, histórico e desconectar. O profissional vê só o estado e a última
 /// sincronização.
 class EnduranceConnectionsTab extends StatefulWidget {
-  const EnduranceConnectionsTab({super.key, this.ownerId, this.ticket, this.callbackError, this.openUrl});
+  const EnduranceConnectionsTab({super.key, this.ownerId, this.ticket, this.callbackError, this.provider, this.openUrl, this.phoneHealth});
 
   final String? ownerId;
 
   /// Ticket que o callback do provedor devolveu (`?concluir=`) e o erro (`?erro=`).
   final String? ticket, callbackError;
 
+  /// Marca do ticket (`?provedor=`); a API antiga não manda e só tinha Garmin.
+  final String? provider;
+
   /// Abre a página do provedor; injetável para os testes.
   final Future<void> Function(Uri url)? openUrl;
+
+  /// Leitura do Health Connect / Apple Saúde; injetável para os testes.
+  final PhoneHealthSync? phoneHealth;
 
   /// Mesma versão do texto no servidor (`DeviceIntegrationService.ConsentVersion`).
   static const consentVersion = '2026-11-21';
 
-  static String providerName(String provider) => switch (provider) { 'garmin' => 'Garmin', _ => provider };
+  static String providerName(String provider) => switch (provider) { 'garmin' => 'Garmin', 'polar' => 'Polar', 'wahoo' => 'Wahoo', _ => provider };
 
   static String statusName(String status) => switch (status) {
         'active' => 'Conectado',
@@ -58,6 +65,9 @@ class EnduranceConnectionsTab extends StatefulWidget {
 
 class _EnduranceConnectionsTabState extends State<EnduranceConnectionsTab> {
   late final _api = EnduranceApi(context.read<ApiClient>());
+  late final _phone = widget.phoneHealth ?? PhoneHealthSync(_api);
+  bool? _phoneOn;
+  DateTime? _phoneLast;
   List<DeviceProviderInfo>? _providers;
   List<DeviceConnectionInfo>? _connections;
   bool _busy = false;
@@ -74,11 +84,10 @@ class _EnduranceConnectionsTabState extends State<EnduranceConnectionsTab> {
     if (err != null) _error = err == 'negado' ? 'A conexão foi cancelada no relógio.' : 'O pedido de conexão expirou. Tente de novo.';
     final ticket = widget.ticket;
     if (ticket != null && ticket.isNotEmpty) {
-      // O provedor vem no próprio ticket do servidor; hoje só há Garmin.
-      final done = await _api.completeDeviceConnection('garmin', ticket);
+      final done = await _api.completeDeviceConnection(widget.provider ?? 'garmin', ticket);
       if (!mounted) return;
       if (done.isSuccess) {
-        _note = 'Relógio conectado. As atividades dos últimos 90 dias chegam nos próximos minutos.';
+        _note = 'Relógio conectado. As atividades chegam sozinhas nos próximos minutos.';
       } else {
         _error = done.error;
       }
@@ -89,8 +98,12 @@ class _EnduranceConnectionsTabState extends State<EnduranceConnectionsTab> {
   Future<void> _load() async {
     final providers = await _api.listDeviceProviders();
     final connections = await _api.listDeviceConnections(widget.ownerId);
+    final phoneOn = widget.ownerId == null ? await _phone.isEnabled() : false;
+    final phoneLast = phoneOn ? await _phone.lastSync() : null;
     if (!mounted) return;
     setState(() {
+      _phoneOn = phoneOn;
+      _phoneLast = phoneLast;
       _providers = providers.value ?? const [];
       _connections = connections.value ?? const [];
       if (!connections.isSuccess) _error ??= connections.error;
@@ -137,6 +150,103 @@ class _EnduranceConnectionsTabState extends State<EnduranceConnectionsTab> {
         setState(() => _note = deleteImported ? 'Relógio desconectado e atividades importadas apagadas.' : 'Relógio desconectado.');
         await _load();
       });
+
+  bool get _hasGarmin => (_connections ?? const []).any((x) => x.provider == 'garmin' && x.status == 'active');
+
+  Future<void> _phoneSync() => _run(() async {
+        setState(() => _error = _note = null);
+        final r = await _phone.sync(skipGarmin: _hasGarmin);
+        if (!mounted) return;
+        setState(() {
+          if (r.error != null) {
+            _error = r.error;
+          } else {
+            _note = r.imported == 0
+                ? 'Nenhum treino novo no ${_phone.name}.'
+                : r.imported == 1
+                    ? '1 treino novo trazido do ${_phone.name}.'
+                    : '${r.imported} treinos novos trazidos do ${_phone.name}.';
+          }
+        });
+        await _load();
+      });
+
+  Future<void> _phoneConnect() => _run(() async {
+        if (!await _phone.isAvailable()) {
+          if (!mounted) return;
+          setState(() => _error = 'Instale o Health Connect para o Clutch ler os treinos do seu relógio.');
+          await _phone.install();
+          return;
+        }
+        final ok = await _phone.connect();
+        if (!mounted) return;
+        if (!ok) return setState(() => _error = 'Sem a permissão de leitura, o Clutch não vê os treinos do ${_phone.name}.');
+        setState(() => _busy = false);
+        await _phoneSync();
+      });
+
+  Future<void> _phoneDisconnect() => _run(() async {
+        await _phone.disconnect();
+        if (!mounted) return;
+        setState(() => _note = 'O Clutch parou de ler o ${_phone.name}. Os treinos já trazidos continuam nas suas atividades.');
+        await _load();
+      });
+
+  void _openPhoneConsent() {
+    setState(() => _error = null);
+    var accepted = false;
+    final name = _phone.name;
+    showSideDrawer<void>(
+      context,
+      title: 'Ler do $name',
+      eyebrow: 'Consentimento',
+      builder: (drawer) => StatefulBuilder(builder: (drawer, set) {
+        final c = drawer.colors;
+        final body = TextStyle(color: c.text, fontSize: 14, height: 1.5);
+        const b = TextStyle(fontWeight: FontWeight.w700);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Text.rich(TextSpan(children: [
+              TextSpan(text: 'Para relógios sem integração direta (Haylou, Samsung, Amazfit, Xiaomi, Apple Watch...): o app do relógio grava no $name e o Clutch lê de lá os '),
+              const TextSpan(text: 'treinos', style: b),
+              const TextSpan(text: ' (modalidade, horário, duração, distância, calorias e passos) e a '),
+              const TextSpan(text: 'frequência cardíaca', style: b),
+              const TextSpan(text: ' durante eles.'),
+            ]), style: body),
+            Text.rich(const TextSpan(children: [
+              TextSpan(text: 'Para quê:', style: b),
+              TextSpan(text: ' montar sua planilha, calcular carga e zonas e comparar o planejado com o realizado.'),
+            ]), style: body),
+            Text.rich(const TextSpan(children: [
+              TextSpan(text: 'Quem vê:', style: b),
+              TextSpan(
+                  text: ' você e os profissionais com vínculo aceito por você (personal, gestor da academia e nutricionista, só leitura). '
+                      'Nada é vendido nem compartilhado com terceiros.'),
+            ]), style: body),
+            Text.rich(TextSpan(children: [
+              const TextSpan(text: 'Como parar:', style: b),
+              TextSpan(text: ' toque em "Parar de ler" aqui ou tire a permissão do Clutch no $name.'),
+            ]), style: body),
+            Text('Sono, peso e outros dados de saúde não são lidos. Em caso de dúvida sobre sua saúde, procure um profissional.',
+                style: TextStyle(color: c.textFaint, fontSize: 13)),
+            _check(drawer, accepted, (v) => set(() => accepted = v),
+                'Li e autorizo o tratamento desses dados de saúde para essas finalidades.'),
+            AppButton.primary(
+              label: 'Continuar no $name',
+              onPressed: !accepted || _busy
+                  ? null
+                  : () {
+                      Navigator.of(drawer).pop();
+                      _phoneConnect();
+                    },
+            ),
+          ],
+        );
+      }),
+    );
+  }
 
   void _openConsent(DeviceProviderInfo p) {
     setState(() => _error = null);
@@ -267,14 +377,13 @@ class _EnduranceConnectionsTabState extends State<EnduranceConnectionsTab> {
             ],
           )
         else ...[
-          if (providers.isEmpty)
-            EndCard(children: [Text('Nenhum relógio disponível para conexão direta por enquanto.', style: faint)]),
           for (final p in providers) _providerCard(context, p, connections.where((x) => x.provider == p.provider).firstOrNull),
+          _phoneCard(context),
           EndCard(
             head: cardHead(context, 'Sem integração? Use arquivo FIT'),
             children: [
               Text(
-                  'Qualquer relógio exporta o arquivo da atividade. Envie pela aba Atividades; o treino vai para o relógio pelo botão '
+                  'Qualquer relógio exporta o arquivo da atividade. Envie pela aba Atividades do Endurance; o treino vai para o relógio pelo botão '
                   '"Baixar para o relógio (FIT)".',
                   style: TextStyle(color: c.textMuted, fontSize: 14)),
               Align(
@@ -285,6 +394,68 @@ class _EnduranceConnectionsTabState extends State<EnduranceConnectionsTab> {
                   onPressed: () => context.go('/endurance/atividades'),
                 ),
               ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _phoneCard(BuildContext context) {
+    final c = context.colors;
+    final on = _phoneOn == true;
+    return EndCard(
+      head: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          cardHead(
+            context,
+            'Outros relógios (${_phone.name})',
+            eyebrow: on ? 'Lendo do celular' : 'Não conectado',
+            lead: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(AppRadius.md)),
+              child: AppIcon('watch', size: 20, color: c.sand),
+            ),
+          ),
+          if (!on)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AppButton.primary(
+                label: 'Conectar',
+                icon: const AppIcon('link', size: 20),
+                onPressed: _busy ? null : _openPhoneConsent,
+              ),
+            ),
+        ],
+      ),
+      children: [
+        if (!on)
+          Text('Haylou, Samsung, Amazfit, Xiaomi, Apple Watch e outros: o Clutch lê os treinos que o app do relógio grava no ${_phone.name}.',
+              style: TextStyle(color: c.textMuted, fontSize: 14))
+        else ...[
+          Text.rich(TextSpan(children: [
+            const TextSpan(text: 'Última leitura: '),
+            TextSpan(text: EnduranceConnectionsTab.syncText(_phoneLast), style: mono(context, size: 14, color: c.textMuted)),
+          ]), style: TextStyle(color: c.textMuted, fontSize: 14)),
+          Text.rich(TextSpan(children: [
+            const TextSpan(text: 'Lê os treinos dos últimos '),
+            TextSpan(text: '30', style: mono(context, size: 13, color: c.textFaint)),
+            const TextSpan(text: ' dias sempre que você abre o app. O treino não vai para o relógio por este caminho.'),
+          ]), style: TextStyle(color: c.textFaint, fontSize: 13)),
+          Wrap(
+            spacing: AppSpace.x1,
+            runSpacing: AppSpace.x1,
+            children: [
+              AppButton(
+                label: 'Sincronizar agora',
+                icon: const AppIcon('rotate-right', size: 20),
+                onPressed: _busy ? null : _phoneSync,
+              ),
+              AppButton(label: 'Parar de ler', onPressed: _busy ? null : _phoneDisconnect),
             ],
           ),
         ],

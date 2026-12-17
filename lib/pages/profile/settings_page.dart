@@ -276,6 +276,18 @@ class _SettingsPageState extends State<SettingsPage> {
               AppButton(label: 'Abrir', onPressed: () => context.go('/assinatura')),
             ]),
           ]),
+        // Relógios saíram do Endurance (17/12/2026): é configuração da conta, feita uma vez.
+        if (_hasAgenda)
+          SectionCard(children: [
+            _Row(children: [
+              const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Relógios', style: TextStyle(fontWeight: FontWeight.w700)),
+                SizedBox(height: 2),
+                MutedText('Conexão e sincronização', size: 12.8),
+              ]),
+              AppButton(label: 'Abrir', onPressed: () => context.go('/configuracoes/relogios')),
+            ]),
+          ]),
         SectionCard(children: [
           const SectionTitle('Neste aparelho'),
           const SizedBox(height: 4),

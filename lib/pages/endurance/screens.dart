@@ -8,8 +8,6 @@ Widget _hub(GoRouterState s) => EndurancePage(
       key: ValueKey(s.uri.toString()),
       tab: s.pathParameters['tab'],
       aluno: s.uri.queryParameters['aluno'],
-      concluir: s.uri.queryParameters['concluir'],
-      erro: s.uri.queryParameters['erro'],
     );
 
 /// Telas da F7 — Endurance (frente HUB), pelo padrão da rota (entram no `kScreens`).

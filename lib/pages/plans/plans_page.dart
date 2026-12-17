@@ -113,9 +113,6 @@ class _PlansPageState extends State<PlansPage> {
             tab: widget.enduranceTab,
             baseHref: '/treinos/endurance',
             heading: false,
-            // Volta do Garmin (`?concluir=` / `?erro=`), como o `Plans.razor`.
-            ticket: GoRouterState.of(context).uri.queryParameters['concluir'],
-            callbackError: GoRouterState.of(context).uri.queryParameters['erro'],
           )
         else ...[
           if (role == Roles.student) ...[StudentRoutineList(catalog: _catalog), const SizedBox(height: AppSpace.x2)],

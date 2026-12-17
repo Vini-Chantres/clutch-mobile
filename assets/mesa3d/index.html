@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<!-- Só arquivos do próprio app: nada sai para a rede. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self' file:; img-src data: blob:">
+<title>Mesa</title>
+<style>
+  /* Fontes do app (assets/fonts), o mesmo recorte das telas. */
+  @font-face { font-family: "Inter"; font-weight: 700; src: url("../fonts/inter-latin-700-normal.ttf"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400 700; src: url("../fonts/jetbrains-mono-latin-700-normal.ttf"); }
+  /* Cores chegam do Flutter (tokens do tema), antes de montar a mesa. */
+  :root { --bg: #262120; --text-muted: #a8998a; --sand: #c9b8a5; --sidebar-text: #ece2d6; --topbar-bg: #262120; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); -webkit-tap-highlight-color: transparent; user-select: none; }
+  #host { position: absolute; inset: 0; overflow: hidden; }
+  /* Regras .c3 do app.css do APP. */
+  .c3 { position: absolute; inset: 0; touch-action: none; }
+  .c3 canvas { display: block; width: 100% !important; height: 100% !important; }
+  .c3 .lbls { position: absolute; inset: 0; pointer-events: none; }
+  .c3 .pill { position: absolute; display: flex; gap: 8px; padding: 4px 12px; transform: translate(-50%, -50%); pointer-events: auto; border: 0; font: 700 12px "Inter", sans-serif; color: var(--sidebar-text); background: var(--topbar-bg); white-space: nowrap; opacity: .9; border-radius: 999px; }
+  .c3 .pill span { font: 600 11px "JetBrains Mono", monospace; color: var(--sand); }
+  .c3 .hint { position: absolute; left: 8px; bottom: 8px; padding: 4px 8px; font: 600 11px "JetBrains Mono", monospace; color: var(--sidebar-text); background: var(--topbar-bg); opacity: .8; pointer-events: none; border-radius: 8px; }
+  .c3 .fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center; font: 13px "Inter", sans-serif; color: var(--text-muted); }
+  body.is-fab .c3 .lbls, body.is-fab .c3 .hint { display: none; }
+</style>
+</head>
+<body>
+<div id="host"></div>
+<!-- three.js r128 (MIT) antes do mesa3d.js: ele vê o window.THREE e não busca o arquivo. -->
+<script src="three.min.js"></script>
+<script src="mesa3d.js"></script>
+<script>
+  // Ponte com o Flutter: o mesa3d.js chama o "dotnet" do Blazor; aqui vira o canal MesaChannel.
+  (function () {
+    var post = function (msg) { if (window.MesaChannel) MesaChannel.postMessage(JSON.stringify(msg)); };
+    var dotnet = { invokeMethodAsync: function (_, id) { post({ type: "pick", id: id }); return Promise.resolve(); } };
+    window.mesaBridge = {
+      theme: function (vars) {
+        for (var k in vars) document.documentElement.style.setProperty(k, vars[k]);
+        // O mesa3d.js repinta o fundo quando o data-theme muda.
+        document.documentElement.setAttribute("data-theme", String(Date.now()));
+      },
+      // kind: "fab" (miniatura, sem toque) ou "sheet" (folha, gira e escolhe a refeição).
+      // Os dados entram antes de montar, como no Blazor (place e update no mesmo render):
+      // sem refeição, a câmera do primeiro quadro não tem para onde olhar.
+      place: function (kind, state) {
+        clutchMesa.update(state);
+        var host = document.getElementById("host");
+        document.body.classList.toggle("is-fab", kind === "fab");
+        var p = kind === "fab" ? clutchMesa.place(null, null, host, dotnet) : clutchMesa.place(host, null, null, dotnet);
+        Promise.resolve(p).then(function (ok) { post({ type: "ready", ok: !!ok }); });
+      },
+      update: function (state) { clutchMesa.update(state); }
+    };
+  })();
+</script>
+</body>
+</html>

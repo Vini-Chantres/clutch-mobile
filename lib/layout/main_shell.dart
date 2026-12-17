@@ -6,8 +6,10 @@ import 'dart:async';
 
 import '../api/api_client.dart';
 import '../api/billing_api.dart';
+import '../api/endurance_api.dart';
 import '../api/links_api.dart';
 import '../auth/auth_state.dart';
+import '../endurance/phone_health.dart';
 import '../pages/train/active_workout_bar.dart';
 import '../widgets/confirmation.dart';
 import '../theme/motion.dart';
@@ -57,6 +59,20 @@ class _MainShellState extends State<MainShell> {
     _pending.addListener(_onPending);
     _loadCounters();
     _ensureProfessionalHasPlan();
+    _readPhoneHealth();
+  }
+
+  /// Treinos do Health Connect / Apple Saúde ao abrir o app (só se a pessoa ligou a leitura).
+  /// Quem tem Garmin conectado não lê o Garmin pelo celular: ele já chega direto, com o FIT.
+  Future<void> _readPhoneHealth() async {
+    final api = EnduranceApi(context.read<ApiClient>());
+    final phone = PhoneHealthSync(api);
+    try {
+      if (!await phone.isEnabled()) return;
+      final connections = await api.listDeviceConnections(null);
+      final garmin = (connections.value ?? const []).any((x) => x.provider == 'garmin' && x.status == 'active');
+      await phone.autoSync(skipGarmin: garmin);
+    } catch (_) {/* sem permissão ou sem rede: tenta de novo na próxima abertura */}
   }
 
   /// `EnsureProfessionalHasPlanAsync`: profissional sem plano vai para os planos logo ao entrar.

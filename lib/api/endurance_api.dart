@@ -160,6 +160,10 @@ class EnduranceApi {
   Future<ApiResult<EnduranceUploadResult>> recordActivity(RecordEnduranceActivityRequest request) =>
       _send('POST', '$_base/activities/recorded', request.toJson(), EnduranceUploadResult.fromJson);
 
+  /// Treino do Health Connect / Apple Saúde; o mesmo registro de novo volta como `duplicate`.
+  Future<ApiResult<EnduranceUploadResult>> importActivity(ImportEnduranceActivityRequest request) =>
+      _send('POST', '$_base/activities/import', request.toJson(), EnduranceUploadResult.fromJson);
+
   /// URL assinada do arquivo original.
   Future<ApiResult<String>> getRawFileUrl(String id) =>
       _api.call('GET', '$_base/activities/$id/raw', parse: (d) => d as String);

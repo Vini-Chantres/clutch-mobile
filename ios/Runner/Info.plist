@@ -5,6 +5,10 @@
 	<!-- Libera HTTP só para endereços locais (a API de desenvolvimento no simulador). -->
 	<key>NSCameraUsageDescription</key>
 	<string>A câmera é usada para tirar a foto do cartão de compartilhar o treino.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>O CLUTCH lê do Apple Saúde os treinos e a frequência cardíaca do seu relógio para montar sua planilha de endurance e comparar o planejado com o realizado.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>O CLUTCH não grava dados no Apple Saúde.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>O CLUTCH usa sua localização durante o treino de endurance para medir a distância e desenhar o percurso.</string>
 	<key>UIBackgroundModes</key>

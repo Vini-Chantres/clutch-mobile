@@ -908,6 +908,8 @@ class _ImportDialogState extends State<_ImportDialog> {
                     TextSpan(text: 'duration', style: monoInherit),
                     TextSpan(text: ', '),
                     TextSpan(text: 'durationweight', style: monoInherit),
+                    TextSpan(text: ', '),
+                    TextSpan(text: 'durationweightdistance', style: monoInherit),
                     TextSpan(text: ' ou '),
                     TextSpan(text: 'durationspeed', style: monoInherit),
                     TextSpan(

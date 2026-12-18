@@ -88,6 +88,7 @@ class ActiveWorkoutState extends ChangeNotifier {
                   speed: recorded[i].speed,
                   stages: stages(recorded[i]),
                   band: recorded[i].band,
+                  distanceMeters: recorded[i].distanceMeters,
                 ),
             ],
             // Só o avulso que veio de uma troca diz quem substituiu.

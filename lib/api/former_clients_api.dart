@@ -27,4 +27,12 @@ class FormerClientsApi {
   Future<ApiResult<List<FormerClient>>> list({bool nutritionist = false}) => _api.call(
       'GET', nutritionist ? 'api/nutritionist-patient-links/patients/former' : 'api/trainer/former-students',
       parse: (d) => [for (final r in (d as List? ?? const [])) FormerClient.fromJson(r as Map<String, dynamic>)]);
+
+  /// Convida de volta: vínculo pendente, aviso no sino (site e app) e e-mail.
+  Future<ApiResult<bool>> reactivate(String clientId, {bool nutritionist = false}) => _api.callNoContent(
+      'POST',
+      nutritionist
+          ? 'api/nutritionist-patient-links/patients/former/$clientId/reactivate'
+          : 'api/trainer/former-students/$clientId/reactivate',
+      fallbackError: 'Não foi possível enviar o convite.');
 }

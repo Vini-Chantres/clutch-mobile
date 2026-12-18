@@ -25,6 +25,8 @@ String _dm(DateTime d) => '${d.day.toString().padLeft(2, '0')}/${d.month.toStrin
 
 const _squat = Exercise(id: 'squat', name: 'Agachamento', muscleGroup: 'Pernas', equipment: 'Barra');
 
+String _iso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
 void main() {
   test('data da temporada vem do DayNumber e só em plano "Temporada · "', () {
     expect(seasonRoutineDate('Temporada · Hipertrofia', 730119), DateTime(2000, 1, 1)); // DateOnly(2000,1,1).DayNumber
@@ -74,6 +76,17 @@ void main() {
           '/api/workout-sessions/mine' => _ok([
               {'id': 'w1', 'routineId': 's1', 'status': 'completed', 'endedAt': monday.toUtc().toIso8601String()},
             ]),
+          // Endurance da temporada: treino agendado no calendário, na mesma faixa da semana.
+          '/api/endurance/calendar' => _ok({
+              'ownerId': 'eu',
+              'from': _iso(monday),
+              'to': _iso(monday),
+              'workouts': [
+                {'id': 'r1', 'ownerId': 'eu', 'date': _iso(monday), 'orderInDay': 0, 'sport': 'run', 'name': 'Rodagem Z2', 'status': 'planned', 'version': 1},
+              ],
+              'activities': [],
+              'canEdit': false,
+            }),
           _ => _ok(null),
         });
 
@@ -107,17 +120,20 @@ void main() {
     expect(find.textContaining('Treino A ·', findRichText: true), findsWidgets); // a rotina comum continua na lista
     final sunday = DateTime(monday.year, monday.month, monday.day + 6);
     expect(find.text('${_dm(monday)} – ${_dm(sunday)}'), findsOneWidget);
-    expect(find.text('Força máxima'), findsOneWidget); // sem o "Seg dd/MM · "
-    expect(find.textContaining('≈ 5 min · feito', findRichText: true), findsWidgets);
-    expect(find.textContaining('a fazer', findRichText: true), findsNothing);
-    expect(find.text('Descanso'), findsNWidgets(6));
-    expect(find.text('Potência'), findsNothing);
+    // Faixa da semana: só o símbolo; o nome fica na dica e no rótulo de acessibilidade.
+    expect(find.byTooltip('Força máxima'), findsOneWidget); // sem o "Seg dd/MM · "
+    expect(find.bySemanticsLabel('Força máxima · feito'), findsOneWidget);
+    expect(find.byTooltip('Rodagem Z2'), findsOneWidget);
+    expect(find.bySemanticsLabel('Descanso'), findsNWidgets(6));
+    expect(find.byTooltip('Potência'), findsNothing);
 
     await tester.tap(find.byTooltip('Próxima semana'));
-    await tester.pump();
-    expect(find.text('Potência'), findsOneWidget);
-    expect(find.text('Força máxima'), findsNothing);
-    expect(find.textContaining('≈ 5 min · a fazer', findRichText: true), findsWidgets);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byTooltip('Potência'), findsOneWidget);
+    expect(find.byTooltip('Força máxima'), findsNothing);
+    expect(find.bySemanticsLabel('Potência · a fazer'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

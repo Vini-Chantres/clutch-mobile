@@ -4,9 +4,12 @@ import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
 import '../../api/dashboard_api.dart';
+import '../../api/endurance_api.dart';
 import '../../api/training_api.dart';
 import '../../app/format.dart';
 import '../../auth/auth_state.dart';
+import '../../endurance/endurance_format.dart';
+import '../../endurance/endurance_models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../../training/student_routine_card.dart';
@@ -276,6 +279,7 @@ class _StudentRoutineListState extends State<StudentRoutineList> {
   List<_Row> _rows = const [];
   // Temporada (15/12/2026): cada sessão liberada vira uma rotina datada; uma semana por vez, como no Endurance.
   List<_Row> _season = const [];
+  List<ScheduledWorkoutSummary> _endurance = const [];
   late DateTime _monday = _mondayOf(DateTime.now());
   String? _nextId;
   int _perWeek = 0;
@@ -334,18 +338,32 @@ class _StudentRoutineListState extends State<StudentRoutineList> {
       _season = all.where((r) => r.date != null).toList();
       _rows = all.where((r) => r.date == null).toList();
     });
+    await _loadEndurance();
+  }
+
+  /// Treinos de endurance agendados da semana na tela (o endurance da temporada vira treino agendado).
+  Future<void> _loadEndurance() async {
+    final monday = _monday;
+    final result = await EnduranceApi(context.read<ApiClient>()).getCalendar(null, monday, monday.add(const Duration(days: 6)));
+    if (!mounted || monday != _monday) return;
+    setState(() => _endurance = result.value?.workouts.where((w) => w.status != 'skipped').toList() ?? const []);
+  }
+
+  void _changeWeek(int days) {
+    setState(() => _monday = DateTime(_monday.year, _monday.month, _monday.day + days));
+    _loadEndurance();
   }
 
   static DateTime _mondayOf(DateTime d) => DateTime(d.year, d.month, d.day - (d.weekday - 1));
 
   @override
   Widget build(BuildContext context) {
-    if (_rows.isEmpty && _season.isEmpty) return const SizedBox.shrink();
+    if (_rows.isEmpty && _season.isEmpty && _endurance.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: AppSpace.x2,
       children: [
-        if (_season.isNotEmpty) _seasonWeek(context),
+        if (_season.isNotEmpty || _endurance.isNotEmpty) _seasonWeek(context),
         if (_rows.isNotEmpty) _list(context),
       ],
     );
@@ -377,27 +395,35 @@ class _StudentRoutineListState extends State<StudentRoutineList> {
             children: [
               IconButton(
                 tooltip: 'Semana anterior',
-                onPressed: () => setState(() => _monday = DateTime(_monday.year, _monday.month, _monday.day - 7)),
+                onPressed: () => _changeWeek(-7),
                 icon: const AppIcon('page-left', size: 20),
               ),
               Text('${fmtDayMonth(week.first)} – ${fmtDayMonth(week.last)}', style: mono(context, size: 13.6, color: c.text)),
               IconButton(
                 tooltip: 'Próxima semana',
-                onPressed: () => setState(() => _monday = DateTime(_monday.year, _monday.month, _monday.day + 7)),
+                onPressed: () => _changeWeek(7),
                 icon: const AppIcon('page-right', size: 20),
               ),
             ],
           ),
-          for (final (i, day) in week.indexed) ...[
-            if (i > 0) Divider(height: 1, thickness: 1, color: c.border),
-            _SeasonDay(
-              day: day,
-              label: _seasonDayNames[i],
-              today: day == today,
-              past: day.isBefore(today),
-              items: _season.where((r) => r.date == day).toList(),
-            ),
-          ],
+          // Faixa da semana (18/12/2026): um símbolo por treino, musculação e endurance juntos;
+          // tocar abre aquele treino.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (i, day) in week.indexed)
+                Expanded(
+                  child: _SeasonDay(
+                    day: day,
+                    label: _seasonDayNames[i],
+                    today: day == today,
+                    past: day.isBefore(today),
+                    items: _season.where((r) => r.date == day).toList(),
+                    endurance: (_endurance.where((w) => w.date == day).toList()..sort((x, y) => x.orderInDay.compareTo(y.orderInDay))),
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -434,87 +460,79 @@ class _StudentRoutineListState extends State<StudentRoutineList> {
   }
 }
 
-/// Um dia da semana da temporada: rótulo em mono, "Descanso" ou os treinos do dia.
+/// Uma coluna da faixa da temporada: dia em mono e um símbolo tocável por treino.
 class _SeasonDay extends StatelessWidget {
-  const _SeasonDay({required this.day, required this.label, required this.today, required this.past, required this.items});
+  const _SeasonDay({
+    required this.day,
+    required this.label,
+    required this.today,
+    required this.past,
+    required this.items,
+    required this.endurance,
+  });
 
   final DateTime day;
   final String label;
   final bool today;
   final bool past;
   final List<_Row> items;
+  final List<ScheduledWorkoutSummary> endurance;
 
-  @override
-  Widget build(BuildContext context) {
+  String _status(bool done) => done ? 'feito' : past ? 'não feito' : 'a fazer';
+
+  Widget _symbol(BuildContext context, String icon, String name, bool done, String href) {
     final c = context.colors;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.x1),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 48,
-            child: Column(
-              children: [
-                Text(label, style: mono(context, size: 11.2, color: today ? c.accent : c.textMuted)),
-                Text(day.day.toString().padLeft(2, '0'),
-                    style: mono(context, size: 15.2, weight: FontWeight.w700, color: today ? c.accent : c.text)),
-              ],
+      padding: const EdgeInsets.only(top: 4),
+      child: Semantics(
+        link: true,
+        label: '$name · ${_status(done)}',
+        excludeSemantics: true,
+        child: Tooltip(
+          message: name,
+          child: InkWell(
+            onTap: () => context.go(href),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: kMinTouch),
+              height: kMinTouch,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: today ? c.raise : c.surface2,
+                border: Border.all(color: c.border),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              child: AppIcon(icon, size: 20, color: done ? c.good : c.text),
             ),
           ),
-          const SizedBox(width: AppSpace.x2),
-          Expanded(
-            child: items.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.x1),
-                    child: Text('Descanso', style: TextStyle(color: c.textMuted)),
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [for (final row in items) _seasonWorkout(context, row)],
-                  ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _seasonWorkout(BuildContext context, _Row row) {
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
-    final done = row.lastAt != null;
-    final minutes = row.card.minutes;
-    return Semantics(
-      link: true,
-      child: InkWell(
-        onTap: () => context.go('/treinar/${row.routineId}'),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Row(
-            children: [
-              AppIcon('gym', size: 20, color: done ? c.good : c.text),
-              const SizedBox(width: AppSpace.x1),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(seasonSessionTitle(row.name), style: TextStyle(color: c.text, fontWeight: FontWeight.w700)),
-                    Text.rich(
-                      TextSpan(children: [
-                        if (minutes != null) ...[
-                          TextSpan(text: '≈ $minutes min', style: mono(context, size: 12, color: c.textMuted)),
-                          const TextSpan(text: ' · '),
-                        ],
-                        TextSpan(text: done ? 'feito' : past ? 'não feito' : 'a fazer'),
-                      ]),
-                      style: TextStyle(color: c.textMuted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              ExcludeSemantics(child: Text('›', style: TextStyle(color: c.textMuted, fontSize: 20))),
-            ],
-          ),
-        ),
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 2),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.x1),
+      decoration: today ? BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(AppRadius.md)) : null,
+      child: Column(
+        children: [
+          Text(label, style: mono(context, size: 11.2, color: c.textMuted)),
+          Text(day.day.toString().padLeft(2, '0'),
+              style: mono(context, size: 15.2, weight: FontWeight.w700, color: today ? c.accent : c.text)),
+          for (final row in items)
+            _symbol(context, 'gym', seasonSessionTitle(row.name), row.lastAt != null, '/treinar/${row.routineId}'),
+          for (final w in endurance)
+            _symbol(context, EnduranceFormat.sportIcon(w.sport), w.name, w.completedActivityId != null, '/endurance/executar/${w.id}'),
+          if (items.isEmpty && endurance.isEmpty)
+            Semantics(
+              label: 'Descanso',
+              excludeSemantics: true,
+              child: SizedBox(height: kMinTouch + 4, child: Center(child: Text('–', style: TextStyle(color: c.textMuted)))),
+            ),
+        ],
       ),
     );
   }

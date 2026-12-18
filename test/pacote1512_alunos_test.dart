@@ -73,6 +73,35 @@ void main() {
     expect(find.text('E-mail'), findsNWidgets(2));
   });
 
+  testWidgets('reativar ex-aluno envia o convite e marca como enviado', (tester) async {
+    final now = DateTime.now().toUtc();
+    final posts = <String>[];
+    await _pump(tester, MockClient((req) async {
+      if (req.method == 'POST') {
+        posts.add(req.url.path);
+        return http.Response('', 204);
+      }
+      return _ok([
+        {
+          'id': 'a1',
+          'name': 'Ana',
+          'email': 'ana@x.com',
+          'linkedSince': now.subtract(const Duration(days: 200)).toIso8601String(),
+          'endedAt': now.subtract(const Duration(days: 10)).toIso8601String(),
+          'endedByClient': true,
+        },
+      ]);
+    }), (_) => const SingleChildScrollView(child: FormerClientsList()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Reativar'));
+    await tester.pumpAndSettle();
+
+    expect(posts, ['/api/trainer/former-students/a1/reactivate']);
+    expect(find.text('Convite enviado'), findsOneWidget);
+    expect(find.text('Reativar'), findsNothing);
+  });
+
   testWidgets('ex-pacientes: rota do nutricionista e vazio', (tester) async {
     late Uri seen;
     await _pump(tester, MockClient((req) async {

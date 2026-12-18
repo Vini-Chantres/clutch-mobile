@@ -285,9 +285,7 @@ class _LogoutWorkoutPromptState extends State<_LogoutWorkoutPrompt> {
           if (!canFinish)
             Text('Registre ao menos uma série para poder finalizar.', style: TextStyle(color: c.textMuted))
           else ...[
-            Text('De zero a dez, qual foi sua percepção de esforço?', style: TextStyle(color: c.text)),
-            const SizedBox(height: AppSpace.x2),
-            EffortScale(value: _effort, enabled: !_busy, onChanged: (v) => setState(() => _effort = v)),
+            EffortScale(value: _effort, enabled: !_busy, onChanged: (v) => setState(() => _effort = v), workSets: widget.workout.draft?.recordedWorkSetCount ?? 0),
             const SizedBox(height: AppSpace.x3),
             Text(
               'Observações sobre o treino',

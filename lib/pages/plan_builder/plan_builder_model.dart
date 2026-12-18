@@ -66,6 +66,7 @@ class PlanDraft {
         targetDurationSeconds: s.targetDurationSeconds,
         targetRepsMax: s.targetRepsMax,
         targetSpeed: s.targetSpeed,
+        targetDistanceMeters: s.targetDistanceMeters,
         rir: s.rir,
         factor: s.factor,
         deltaReps: s.deltaReps,
@@ -195,6 +196,7 @@ class PlanBuilderModel {
                           targetDurationSeconds: s.targetDurationSeconds,
                           targetRepsMax: s.targetRepsMax,
                           targetSpeed: s.targetSpeed,
+                          targetDistanceMeters: s.targetDistanceMeters,
                           rir: s.rir,
                           factor: s.factor,
                           deltaReps: s.deltaReps,
@@ -405,6 +407,7 @@ class PlanBuilderModel {
       if (!ExerciseTracking.hasReps(tracking)) set.targetReps = set.targetRepsMax = null;
       if (!ExerciseTracking.hasDuration(tracking)) set.targetDurationSeconds = null;
       if (!ExerciseTracking.hasSpeed(tracking)) set.targetSpeed = null;
+      if (!ExerciseTracking.hasDistance(tracking)) set.targetDistanceMeters = null;
       if (!ExerciseTracking.hasSetMethod(tracking)) {
         set.setType = 'normal';
         set.stages = [];
@@ -707,6 +710,7 @@ class PlanBuilderModel {
       c.restSeconds ??= p.restSeconds;
       c.targetDurationSeconds ??= p.targetDurationSeconds;
       c.targetSpeed ??= p.targetSpeed;
+      c.targetDistanceMeters ??= p.targetDistanceMeters;
     }
   }
 
@@ -748,6 +752,7 @@ class PlanBuilderModel {
                           targetDurationSeconds: s.targetDurationSeconds,
                           targetRepsMax: s.targetRepsMax,
                           targetSpeed: s.targetSpeed,
+                          targetDistanceMeters: s.targetDistanceMeters,
                           rir: s.rir,
                           factor: s.factor,
                           deltaReps: s.deltaReps,
@@ -878,6 +883,7 @@ class PlanBuilderModel {
                   targetDurationSeconds: s.targetDurationSeconds,
                   targetRepsMax: s.targetRepsMax,
                   targetSpeed: s.targetSpeed,
+                  targetDistanceMeters: s.targetDistanceMeters,
                   rir: s.rir,
                 ),
             ],

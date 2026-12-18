@@ -8,6 +8,7 @@ import '../../app/format.dart';
 import '../../auth/auth_state.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../../training/effort_levels.dart';
 import '../../training/training_models.dart';
 import '../../training/training_performance.dart';
 import '../../widgets/buttons.dart';
@@ -299,7 +300,7 @@ class _StudentWorkoutHistoryState extends State<StudentWorkoutHistory> {
                         spacing: AppSpace.x3,
                         runSpacing: AppSpace.x1,
                         children: [
-                          Text.rich(stat('PSE', TextSpan(text: item.perceivedEffort?.toString() ?? '—')),
+                          Text.rich(stat('PSE', TextSpan(text: item.perceivedEffort == null ? '—' : EffortLevels.label(item.perceivedEffort!))),
                               style: TextStyle(color: c.textMuted, fontSize: 12.8)),
                           Text.rich(
                             stat(

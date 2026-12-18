@@ -269,11 +269,14 @@ class _SeasonPageState extends State<SeasonPage> {
     final c = context.colors;
     final cat = _catalog, ctx = _ctx, draft = _draft, plan = _plan;
     final children = <Widget>[
-      if (widget.studentId != null)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: AppButton(label: '← Voltar', onPressed: () => context.go(_role == Roles.nutritionist ? '/pacientes' : '/alunos')),
+      // A própria temporada também volta: chega-se aqui pelo botão Temporada de Treinos.
+      Align(
+        alignment: Alignment.centerLeft,
+        child: AppButton(
+          label: '← Voltar',
+          onPressed: () => context.go(widget.studentId == null ? '/treinos' : _role == Roles.nutritionist ? '/pacientes' : '/alunos'),
         ),
+      ),
       if (_loadError != null)
         SeasonWarn(_loadError!)
       else if (cat == null || ctx == null)

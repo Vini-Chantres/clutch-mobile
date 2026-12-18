@@ -103,8 +103,9 @@ class AppColors extends ThemeExtension<AppColors> {
     warningText: Color(0xFF8A5A2E),
     pain: [Color(0xFFEFE8DF), Color(0xFFA8998A), Color(0xFFB9773F), Color(0xFFB5532F), Color(0xFF7A3A20)],
     effort: [Color(0xFF4F7D3C), Color(0xFF8A6A55), Color(0xFFB9773F), Color(0xFFB5532F), Color(0xFF7A2E17)],
-    effortTextOnLight: Color(0xFFFBF8F4),
-    effortTextOnDark: Color(0xFFFBF8F4),
+    // Número da PSE escolhido: escuro nas zonas 1–3, branco nas 4–5 (nos dois temas).
+    effortTextOnLight: Color(0xFF1D1917),
+    effortTextOnDark: Color(0xFFFFFFFF),
   );
 
   static const dark = AppColors(
@@ -143,8 +144,9 @@ class AppColors extends ThemeExtension<AppColors> {
     warningText: Color(0xFFD9A67A),
     pain: [Color(0xFF383130), Color(0xFF6F625A), Color(0xFFA8998A), Color(0xFFD9A67A), Color(0xFFC0603D)],
     effort: [Color(0xFF8FB07A), Color(0xFFC9B8A5), Color(0xFFD9A67A), Color(0xFFC0603D), Color(0xFF8F3A22)],
-    effortTextOnLight: Color(0xFF262120),
-    effortTextOnDark: Color(0xFFECE2D6),
+    // Número da PSE escolhido: escuro nas zonas 1–3, branco nas 4–5 (nos dois temas).
+    effortTextOnLight: Color(0xFF1D1917),
+    effortTextOnDark: Color(0xFFFFFFFF),
   );
 
   /// Troca de tema é instantânea no APP (atributo no `html`); aqui também não interpola.

@@ -174,6 +174,7 @@ RoutineInput _routine(Json j) => RoutineInput(
       targetDurationSeconds: s['targetDurationSeconds'] as int?,
       targetRepsMax: s['targetRepsMax'] as int?,
       targetSpeed: jsonDouble(s['targetSpeed']),
+      targetDistanceMeters: s['targetDistanceMeters'] as int?,
       rir: s['rir'] as String?,
       factor: jsonDouble(s['factor']),
       deltaReps: s['deltaReps'] as int? ?? 0,

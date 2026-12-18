@@ -210,6 +210,7 @@ class DraftSet {
     this.durationSeconds,
     this.stopwatchStarted = false,
     this.speed,
+    this.distanceMeters,
     this.setType = 'normal',
     this.wentToFailure = false,
     this.recorded = false,
@@ -223,6 +224,7 @@ class DraftSet {
         durationSeconds: j['DurationSeconds'] as int?,
         stopwatchStarted: j['StopwatchStarted'] as bool? ?? false,
         speed: _d(j['Speed']),
+        distanceMeters: j['DistanceMeters'] as int?,
         setType: j['SetType'] as String? ?? 'normal',
         wentToFailure: j['WentToFailure'] as bool? ?? false,
         recorded: j['Recorded'] as bool? ?? false,
@@ -248,6 +250,9 @@ class DraftSet {
 
   /// Velocidade da execução (km/h). Só usada em exercício de tempo.
   double? speed;
+
+  /// Distância da série em metros (trenó, farmer walk).
+  int? distanceMeters;
   String setType;
   bool wentToFailure;
 
@@ -266,6 +271,7 @@ class DraftSet {
         'DurationSeconds': durationSeconds,
         'StopwatchStarted': stopwatchStarted,
         'Speed': speed,
+        'DistanceMeters': distanceMeters,
         'SetType': setType,
         'WentToFailure': wentToFailure,
         'Recorded': recorded,
@@ -284,6 +290,7 @@ Json _plannedToJson(PlannedSet s) => {
       'SetType': s.setType,
       'RestSeconds': s.restSeconds,
       'TargetDurationSeconds': s.targetDurationSeconds,
+      'TargetDistanceMeters': s.targetDistanceMeters,
       'TargetRepsMax': s.targetRepsMax,
       'TargetSpeed': s.targetSpeed,
       'Rir': s.rir,
@@ -313,6 +320,7 @@ PlannedSet _plannedFromJson(Json j) => PlannedSet(
       targetDurationSeconds: j['TargetDurationSeconds'] as int?,
       targetRepsMax: j['TargetRepsMax'] as int?,
       targetSpeed: _d(j['TargetSpeed']),
+      targetDistanceMeters: j['TargetDistanceMeters'] as int?,
       rir: j['Rir'] as String?,
       factor: _d(j['Factor']),
       deltaReps: j['DeltaReps'] as int? ?? 0,

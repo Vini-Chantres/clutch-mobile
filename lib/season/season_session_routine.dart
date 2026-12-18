@@ -41,6 +41,7 @@ abstract final class SeasonSessionRoutine {
                     targetDurationSeconds: s.targetDurationSeconds,
                     targetRepsMax: s.targetRepsMax,
                     targetSpeed: s.targetSpeed,
+                    targetDistanceMeters: s.targetDistanceMeters,
                     rir: s.rir,
                     factor: s.factor,
                     deltaReps: s.deltaReps,

@@ -218,10 +218,14 @@ class PlannedSetInput {
     this.lockedManual = false,
     this.methodKey,
     this.stages,
+    this.targetDistanceMeters,
   });
   final String? id;
   final int setNumber;
   final int? targetReps, restSeconds, targetDurationSeconds, targetRepsMax;
+
+  /// Metros (trenó, farmer walk).
+  final int? targetDistanceMeters;
   final double? targetLoad, targetSpeed, factor;
   final String? setType, rir, methodKey;
   final int deltaReps;
@@ -243,6 +247,7 @@ class PlannedSetInput {
         'lockedManual': lockedManual,
         'methodKey': methodKey,
         'stages': stages?.map((s) => s.toJson()).toList(),
+        'targetDistanceMeters': targetDistanceMeters,
       };
 }
 
@@ -352,6 +357,7 @@ class PlannedSet {
     this.lockedManual = false,
     this.methodKey,
     this.stages,
+    this.targetDistanceMeters,
   });
   factory PlannedSet.fromJson(Json j) => PlannedSet(
         id: j['id'] as String,
@@ -369,9 +375,13 @@ class PlannedSet {
         lockedManual: j['lockedManual'] as bool? ?? false,
         methodKey: j['methodKey'] as String?,
         stages: j['stages'] == null ? null : jsonList(j['stages'], PlannedSetStage.fromJson),
+        targetDistanceMeters: j['targetDistanceMeters'] as int?,
       );
   final String id, setType;
   final int setNumber, deltaReps;
+
+  /// Metros (trenó, farmer walk).
+  final int? targetDistanceMeters;
 
   /// Duração em segundos; a tela edita minutos e segundos e converte.
   final int? targetReps, restSeconds, targetDurationSeconds, targetRepsMax;
@@ -735,14 +745,16 @@ class RoutineExercisePrescriptionChange {
 }
 
 class PrescribedSetInput {
-  const PrescribedSetInput(this.targetReps, this.targetLoad, [this.targetDurationSeconds, this.targetSpeed]);
-  final int? targetReps, targetDurationSeconds;
+  const PrescribedSetInput(this.targetReps, this.targetLoad,
+      [this.targetDurationSeconds, this.targetSpeed, this.targetDistanceMeters]);
+  final int? targetReps, targetDurationSeconds, targetDistanceMeters;
   final double? targetLoad, targetSpeed;
   Json toJson() => {
         'targetReps': targetReps,
         'targetLoad': targetLoad,
         'targetDurationSeconds': targetDurationSeconds,
         'targetSpeed': targetSpeed,
+        'targetDistanceMeters': targetDistanceMeters,
       };
 }
 
@@ -796,10 +808,11 @@ class CompletedSetInput {
     this.speed,
     this.stages,
     this.band,
+    this.distanceMeters,
   });
   final int setNumber;
   final double? usedWeight, rpe, speed;
-  final int? performedReps, executionTimeSeconds;
+  final int? performedReps, executionTimeSeconds, distanceMeters;
   final String? setType, observation;
   final bool wentToFailure;
   final List<CompletedStageInput>? stages;
@@ -818,6 +831,7 @@ class CompletedSetInput {
         'speed': speed,
         'stages': stages?.map((s) => s.toJson()).toList(),
         'band': band,
+        'distanceMeters': distanceMeters,
       };
 }
 
@@ -836,6 +850,7 @@ class PerformedSet {
     this.speed,
     this.stages,
     this.band,
+    this.distanceMeters,
   });
   factory PerformedSet.fromJson(Json j) => PerformedSet(
         id: j['id'] as String,
@@ -851,11 +866,12 @@ class PerformedSet {
         speed: jsonDouble(j['speed']),
         stages: j['stages'] == null ? null : jsonList(j['stages'], CompletedStageInput.fromJson),
         band: j['band'] as String?,
+        distanceMeters: j['distanceMeters'] as int?,
       );
   final String id, setType;
   final int setNumber;
   final double? usedWeight, rpe, speed;
-  final int? performedReps, executionTimeSeconds;
+  final int? performedReps, executionTimeSeconds, distanceMeters;
   final bool completed, wentToFailure;
   final String? observation, band;
   final List<CompletedStageInput>? stages;
@@ -1092,6 +1108,7 @@ abstract final class ExerciseTracking {
   static const duration = 'duration';
   static const durationSpeed = 'durationspeed';
   static const durationWeight = 'durationweight';
+  static const durationWeightDistance = 'durationweightdistance';
 
   static const all = [
     (value: weightReps, label: 'Carga e repetições', hint: 'Musculação: agachamento, supino'),
@@ -1099,6 +1116,7 @@ abstract final class ExerciseTracking {
     (value: duration, label: 'Só tempo', hint: 'Isometria: prancha e exercícios cronometrados'),
     (value: durationWeight, label: 'Tempo e carga', hint: 'Isometria com peso: prancha com anilha, wall-sit com halter'),
     (value: durationSpeed, label: 'Tempo e velocidade', hint: 'Esteira: duração e velocidade por série'),
+    (value: durationWeightDistance, label: 'Tempo, carga e distância', hint: 'Trenó, farmer walk: carga, tempo e metros por série'),
   ];
 
   static String label(String? value) {
@@ -1110,13 +1128,16 @@ abstract final class ExerciseTracking {
   }
 
   /// Exercício com carga (mostra coluna KG).
-  static bool hasWeight(String? value) => const [weightReps, durationWeight].contains(_normalize(value));
+  static bool hasWeight(String? value) => const [weightReps, durationWeight, durationWeightDistance].contains(_normalize(value));
 
   /// Exercício com repetições (mostra coluna REPS).
   static bool hasReps(String? value) => !hasDuration(value);
 
   /// Exercício cronometrado (mostra coluna TEMPO).
-  static bool hasDuration(String? value) => const [duration, durationSpeed, durationWeight].contains(_normalize(value));
+  static bool hasDuration(String? value) => const [duration, durationSpeed, durationWeight, durationWeightDistance].contains(_normalize(value));
+
+  /// Exercício com distância (metros): trenó, farmer walk.
+  static bool hasDistance(String? value) => _normalize(value) == durationWeightDistance;
 
   /// Exercício de esteira (velocidade em km/h).
   static bool hasSpeed(String? value) => _normalize(value) == durationSpeed;

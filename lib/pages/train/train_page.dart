@@ -1267,6 +1267,27 @@ class _TrainPageState extends State<TrainPage> {
         ),
       );
     }
+    if (ExerciseTracking.hasDistance(ex.trackingType) && isCurrent) {
+      fields.add(
+        _Field(
+          label: Text.rich(
+            TextSpan(
+              children: [
+                const TextSpan(text: 'Distância '),
+                TextSpan(text: 'm', style: mono(context, size: 12 * .4, color: c.textMuted)),
+              ],
+            ),
+          ),
+          child: SetInput(
+            value: set.distanceMeters?.toString() ?? '',
+            hint: prescription?.targetDistanceMeters?.toString() ?? '0',
+            filled: true,
+            label: 'Distância em metros',
+            onCommit: (v) => _c.setDistance(set, v),
+          ),
+        ),
+      );
+    }
 
     if (compact) {
       // Próximas séries: campos sem − e +, e a lixeira da série no fim.

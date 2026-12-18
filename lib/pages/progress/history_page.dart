@@ -331,6 +331,7 @@ class _SessionHistoryState extends State<SessionHistory> {
     final hasReps = ExerciseTracking.hasReps(ex.trackingType);
     final hasDuration = ExerciseTracking.hasDuration(ex.trackingType);
     final hasSpeed = ExerciseTracking.hasSpeed(ex.trackingType);
+    final hasDistance = ExerciseTracking.hasDistance(ex.trackingType);
     String fmt(double? v) => v == null ? '—' : formatDecimalPt(v, 1);
 
     final empty = Container(
@@ -397,6 +398,7 @@ class _SessionHistoryState extends State<SessionHistory> {
                 if (hasReps) 'Reps',
                 if (hasDuration) 'Tempo',
                 if (hasSpeed) 'Velocidade',
+                if (hasDistance) 'Distância',
                 'RPE',
                 'Falha',
                 'OK',
@@ -413,6 +415,7 @@ class _SessionHistoryState extends State<SessionHistory> {
                         ps.executionTimeSeconds == null ? '—' : TrainingFormat.duration(ps.executionTimeSeconds!),
                       ),
                     if (hasSpeed) cellText(context, ps.speed == null ? '—' : '${formatDecimalPt(ps.speed!, 1)} km/h'),
+                    if (hasDistance) cellText(context, ps.distanceMeters == null ? '—' : '${ps.distanceMeters} m'),
                     cellText(context, fmt(ps.rpe)),
                     cellText(context, ps.wentToFailure ? 'sim' : '—', isMono: false),
                     ps.completed

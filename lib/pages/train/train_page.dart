@@ -1267,6 +1267,27 @@ class _TrainPageState extends State<TrainPage> {
         ),
       );
     }
+    if (ExerciseTracking.hasDistance(ex.trackingType) && isCurrent) {
+      fields.add(
+        _Field(
+          label: Text.rich(
+            TextSpan(
+              children: [
+                const TextSpan(text: 'Distância '),
+                TextSpan(text: 'm', style: mono(context, size: 12 * .4, color: c.textMuted)),
+              ],
+            ),
+          ),
+          child: SetInput(
+            value: set.distanceMeters?.toString() ?? '',
+            hint: prescription?.targetDistanceMeters?.toString() ?? '0',
+            filled: true,
+            label: 'Distância em metros',
+            onCommit: (v) => _c.setDistance(set, v),
+          ),
+        ),
+      );
+    }
 
     if (compact) {
       // Próximas séries: campos sem − e +, e a lixeira da série no fim.
@@ -1892,24 +1913,7 @@ class _TrainPageState extends State<TrainPage> {
           body: [
             _highlights(),
             if (_c.error != null) ...[AlertBox(_c.error!), const SizedBox(height: AppSpace.x2)],
-            Text('De zero a dez, qual foi sua percepção de esforço?', style: TextStyle(color: c.text)),
-            const SizedBox(height: AppSpace.x1),
-            EffortScale(value: effort, enabled: !busy, onChanged: _c.setEffort),
-            const SizedBox(height: AppSpace.x1),
-            Semantics(
-              liveRegion: true,
-              child: effort == null
-                  ? Text('Escolha de 0 (repouso) a 10 (máximo).', style: TextStyle(fontSize: 13.6, color: c.textMuted))
-                  : Text.rich(
-                      TextSpan(
-                        style: TextStyle(fontSize: 13.6, color: c.textMuted),
-                        children: [
-                          TextSpan(text: '$effort', style: monoInherit),
-                          TextSpan(text: ' · ${TrainController.effortZone(effort)}'),
-                        ],
-                      ),
-                    ),
-            ),
+            EffortScale(value: effort, enabled: !busy, onChanged: _c.setEffort, workSets: d.recordedWorkSetCount),
             const SizedBox(height: AppSpace.x2),
             Text(
               'Observações sobre o treino',

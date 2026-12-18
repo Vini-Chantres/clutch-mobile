@@ -459,7 +459,7 @@ class LoadProgressionView extends StatefulWidget {
   static List<(String, String)> metricsFor(String? tracking) => switch (tracking) {
     ExerciseTracking.repsOnly => const [('maxreps', 'Repetições máx'), ('volume', 'Total de repetições')],
     ExerciseTracking.duration || ExerciseTracking.durationSpeed => const [('duration', 'Tempo total')],
-    ExerciseTracking.durationWeight => const [('maxweight', 'Peso máx (kg)'), ('duration', 'Tempo total')],
+    ExerciseTracking.durationWeight || ExerciseTracking.durationWeightDistance => const [('maxweight', 'Peso máx (kg)'), ('duration', 'Tempo total')],
     _ => const [('onerm', '1RM estimado (kg)'), ('maxweight', 'Peso máx (kg)'), ('volume', 'Volume (kg)')],
   };
 

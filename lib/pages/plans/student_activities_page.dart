@@ -7,6 +7,7 @@ import '../../api/dashboard_api.dart';
 import '../../api/links_api.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../../training/effort_levels.dart';
 import '../../training/text_key.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/feedback.dart';
@@ -183,6 +184,7 @@ class StudentActivityCard extends StatelessWidget {
                     Text.rich(TextSpan(children: [
                       TextSpan(text: 'PSE ', style: muted(context, 12.8)),
                       monoSpan(context, '${item.perceivedEffort}', weight: FontWeight.w700),
+                      TextSpan(text: ' · ${EffortLevels.name(item.perceivedEffort!)}', style: muted(context, 12.8)),
                     ])),
                   if (item.records.isNotEmpty)
                     Text.rich(

@@ -298,6 +298,7 @@ class _PlanViewPageState extends State<PlanViewPage> {
           final hasReps = ExerciseTracking.hasReps(ex.trackingType);
           final hasDuration = ExerciseTracking.hasDuration(ex.trackingType);
           final hasSpeed = ExerciseTracking.hasSpeed(ex.trackingType);
+          final hasDistance = ExerciseTracking.hasDistance(ex.trackingType);
           final hasSetMethod = ExerciseTracking.hasSetMethod(ex.trackingType);
           final combination = slot != null && slot.isFirst
               ? TrainingMethods.combination(ex.combinationType ?? TrainingMethods.defaultCombination(slot.count))
@@ -370,6 +371,10 @@ class _PlanViewPageState extends State<PlanViewPage> {
                           if (hasSpeed) ...[
                             TextSpan(text: ' · ${s.targetSpeed == null ? '—' : formatDecimalPt(s.targetSpeed!, 1)}'),
                             TextSpan(text: ' km/h', style: unit),
+                          ],
+                          if (hasDistance) ...[
+                            TextSpan(text: ' · ${s.targetDistanceMeters ?? '—'}'),
+                            TextSpan(text: ' m', style: unit),
                           ],
                           // No circuito só o último exercício descansa: o descanso dele é o da volta.
                           if (s.restSeconds != null && !(slot != null && !slot.isLast))

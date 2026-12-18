@@ -827,6 +827,7 @@ RoutineInput routineInputOf(RoutineView r, {bool keepIds = false, String? name})
                   targetDurationSeconds: s.targetDurationSeconds,
                   targetRepsMax: s.targetRepsMax,
                   targetSpeed: s.targetSpeed,
+                  targetDistanceMeters: s.targetDistanceMeters,
                   rir: s.rir,
                   factor: s.factor,
                   deltaReps: s.deltaReps,

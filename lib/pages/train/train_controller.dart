@@ -237,6 +237,7 @@ class TrainController extends ChangeNotifier {
             reps: isOpenEnded(p) ? null : p?.targetReps ?? previous?.performedReps,
             durationSeconds: previous?.executionTimeSeconds ?? p?.targetDurationSeconds,
             speed: previous?.speed ?? p?.targetSpeed,
+            distanceMeters: previous?.distanceMeters ?? p?.targetDistanceMeters,
             setType: p?.setType ?? previous?.setType ?? 'normal',
             stages: [
               for (final st in p?.stages ?? const <PlannedSetStage>[])
@@ -429,6 +430,7 @@ class TrainController extends ChangeNotifier {
               reps: last.reps,
               durationSeconds: last.durationSeconds,
               speed: last.speed,
+              distanceMeters: last.distanceMeters,
               setType: last.setType,
             ),
     );
@@ -679,6 +681,18 @@ class TrainController extends ChangeNotifier {
     await _persist();
   }
 
+  /// Metros inteiros, até 100 km (o teto da API); vazio limpa, inválido não mexe.
+  Future<void> setDistance(DraftSet set, String? text) async {
+    final t = text?.trim() ?? '';
+    final v = int.tryParse(t);
+    if (t.isEmpty) {
+      set.distanceMeters = null;
+    } else if (v != null && v >= 0 && v <= 100000) {
+      set.distanceMeters = v;
+    }
+    await _persist();
+  }
+
   /// (aplicar?, valor): vazio limpa; inválido ou negativo não mexe.
   static (bool, double?) _parseDecimal(String? text) {
     if (text == null || text.trim().isEmpty) return (true, null);
@@ -777,6 +791,7 @@ class TrainController extends ChangeNotifier {
     if (!ExerciseTracking.hasReps(tracking)) s.reps = null;
     if (!ExerciseTracking.hasDuration(tracking)) s.durationSeconds = null;
     if (!ExerciseTracking.hasSpeed(tracking)) s.speed = null;
+    if (!ExerciseTracking.hasDistance(tracking)) s.distanceMeters = null;
     if (!ExerciseTracking.hasSetMethod(tracking)) s.setType = 'normal';
   }
 
@@ -870,6 +885,7 @@ class TrainController extends ChangeNotifier {
             p.targetLoad == null ? null : row.weight ?? p.targetLoad,
             p.targetDurationSeconds == null ? null : row.durationSeconds ?? p.targetDurationSeconds,
             p.targetSpeed == null ? null : row.speed ?? p.targetSpeed,
+            p.targetDistanceMeters == null ? null : row.distanceMeters ?? p.targetDistanceMeters,
           );
         }(),
     ];
@@ -881,7 +897,8 @@ class TrainController extends ChangeNotifier {
           a.targetReps == b.targetReps &&
           a.targetLoad == b.targetLoad &&
           a.targetDurationSeconds == b.targetDurationSeconds &&
-          a.targetSpeed == b.targetSpeed;
+          a.targetSpeed == b.targetSpeed &&
+          a.targetDistanceMeters == b.targetDistanceMeters;
     }
     return unchanged ? null : RoutineExercisePrescriptionChange(id, sets);
   }

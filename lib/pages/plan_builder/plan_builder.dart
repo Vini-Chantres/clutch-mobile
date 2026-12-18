@@ -641,6 +641,13 @@ class _PlanBuilderState extends State<PlanBuilder> {
               value: numText(set.targetSpeed),
               onChanged: (v) => set.targetSpeed = parseDecimal(v),
             ),
+          if (ExerciseTracking.hasDistance(tracking))
+            MiniField(
+              label: 'Distância prescrita em metros',
+              hint: 'm',
+              value: '${set.targetDistanceMeters ?? ''}',
+              onChanged: (v) => set.targetDistanceMeters = parseIntOrNull(v),
+            ),
           MiniField(
             label: 'Descanso em segundos',
             hint: 'desc (s)',

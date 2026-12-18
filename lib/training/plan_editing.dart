@@ -41,6 +41,7 @@ class PlanSetDraft {
     this.restSeconds,
     this.targetDurationSeconds,
     this.targetSpeed,
+    this.targetDistanceMeters,
     this.rir,
     this.factor,
     this.deltaReps = 0,
@@ -59,6 +60,9 @@ class PlanSetDraft {
   /// Duração prescrita em segundos — é assim que a API guarda.
   int? targetDurationSeconds;
   double? targetSpeed;
+
+  /// Distância prescrita em metros (trenó, farmer walk).
+  int? targetDistanceMeters;
   String? rir;
 
   /// Carga em relação à matriz (pirâmide, top set; no aquecimento, o % da matriz).
@@ -90,6 +94,7 @@ class PlanSetDraft {
         restSeconds: restSeconds,
         targetDurationSeconds: targetDurationSeconds,
         targetSpeed: targetSpeed,
+        targetDistanceMeters: targetDistanceMeters,
         rir: rir,
         factor: factor,
         deltaReps: deltaReps,

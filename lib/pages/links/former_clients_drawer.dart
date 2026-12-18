@@ -33,6 +33,22 @@ class FormerClientsList extends StatefulWidget {
 class _FormerClientsListState extends State<FormerClientsList> {
   List<FormerClient>? _items;
   String? _error;
+  final _sent = <String>{};
+  String? _busy;
+  String? _reactivateError;
+
+  Future<void> _reactivate(FormerClient item) async {
+    setState(() {
+      _busy = item.id;
+      _reactivateError = null;
+    });
+    final result = await FormerClientsApi(context.read<ApiClient>()).reactivate(item.id, nutritionist: widget.nutritionist);
+    if (!mounted) return;
+    setState(() {
+      _busy = null;
+      result.isSuccess ? _sent.add(item.id) : _reactivateError = result.error;
+    });
+  }
 
   @override
   void initState() {
@@ -62,6 +78,7 @@ class _FormerClientsListState extends State<FormerClientsList> {
     final last90 = items.where((i) => !i.endedAt.isBefore(cutoff)).length;
     final muted = TextStyle(color: c.textMuted);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_reactivateError != null) ...[AlertBox(_reactivateError!), const SizedBox(height: AppSpace.x2)],
       Text.rich(TextSpan(style: muted, children: [
         TextSpan(text: '${items.length}', style: mono(context, color: c.textMuted)),
         const TextSpan(text: ' no total · '),
@@ -84,7 +101,22 @@ class _FormerClientsListState extends State<FormerClientsList> {
                   text: ' · ${item.endedByClient ? (widget.nutritionist ? 'o paciente encerrou' : 'o aluno encerrou') : 'você encerrou'}'),
             ])),
             const SizedBox(height: AppSpace.x1),
-            Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
+            Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              if (_sent.contains(item.id))
+                Semantics(
+                  liveRegion: true,
+                  child: Text('Convite enviado', style: TextStyle(color: c.successText, fontWeight: FontWeight.w600)),
+                )
+              else
+                Semantics(
+                  label: 'Reativar ${item.name}: enviar convite pelo app e por e-mail',
+                  excludeSemantics: true,
+                  button: true,
+                  child: AppButton.primary(
+                    label: _busy == item.id ? 'Enviando…' : 'Reativar',
+                    onPressed: _busy != null ? null : () => _reactivate(item),
+                  ),
+                ),
               if (item.whatsapp case final phone? when phone.isNotEmpty)
                 AppButton(
                     label: 'WhatsApp',

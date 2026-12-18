@@ -104,14 +104,8 @@ class _SeasonResultState extends State<SeasonResult> {
           ],
         ),
         for (final w in _p.warnings) SeasonWarn(w),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.45,
-          children: [
+        // Linhas de 2 com a altura do conteúdo: a proporção fixa estourava a nota de 2 linhas em 360 px.
+        _kpiRows([
             _Kpi('Semanas', '${s.weeks}', null, '${_p.mesocycles.length} fases · fim ${seasonDay(s.end)}'),
             _Kpi(
               'Sessões/sem',
@@ -126,8 +120,7 @@ class _SeasonResultState extends State<SeasonResult> {
               null,
               '${s.evaluations} avaliações · ${s.events} ${_p.family == 'col' ? 'datas de jogo' : 'provas'}',
             ),
-          ],
-        ),
+        ]),
         PerfCard(
           eyebrow: _isReal ? 'Feito × planejado' : 'Planejado',
           title: const Text('Carga semanal da temporada'),
@@ -374,6 +367,23 @@ Widget _why(BuildContext context, String text, String source) {
     ),
   );
 }
+
+Widget _kpiRows(List<Widget> kpis) => Column(
+      spacing: 12,
+      children: [
+        for (var i = 0; i < kpis.length; i += 2)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Expanded(child: kpis[i]),
+                Expanded(child: i + 1 < kpis.length ? kpis[i + 1] : const SizedBox()),
+              ],
+            ),
+          ),
+      ],
+    );
 
 class _Kpi extends StatelessWidget {
   const _Kpi(this.label, this.value, this.unit, this.note);

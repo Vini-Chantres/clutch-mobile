@@ -272,7 +272,8 @@ class BarRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 88,
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.6, color: c.text)),
+            // Quebra em 2 linhas como o `.home-bar-row` do site ("Abaixo de 50%" não cabe em 88 px).
+            child: Text(label, style: TextStyle(fontSize: 13.6, color: c.text)),
           ),
           const SizedBox(width: AppSpace.x1),
           Expanded(

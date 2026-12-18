@@ -1892,24 +1892,7 @@ class _TrainPageState extends State<TrainPage> {
           body: [
             _highlights(),
             if (_c.error != null) ...[AlertBox(_c.error!), const SizedBox(height: AppSpace.x2)],
-            Text('De zero a dez, qual foi sua percepção de esforço?', style: TextStyle(color: c.text)),
-            const SizedBox(height: AppSpace.x1),
-            EffortScale(value: effort, enabled: !busy, onChanged: _c.setEffort),
-            const SizedBox(height: AppSpace.x1),
-            Semantics(
-              liveRegion: true,
-              child: effort == null
-                  ? Text('Escolha de 0 (repouso) a 10 (máximo).', style: TextStyle(fontSize: 13.6, color: c.textMuted))
-                  : Text.rich(
-                      TextSpan(
-                        style: TextStyle(fontSize: 13.6, color: c.textMuted),
-                        children: [
-                          TextSpan(text: '$effort', style: monoInherit),
-                          TextSpan(text: ' · ${TrainController.effortZone(effort)}'),
-                        ],
-                      ),
-                    ),
-            ),
+            EffortScale(value: effort, enabled: !busy, onChanged: _c.setEffort, workSets: d.recordedWorkSetCount),
             const SizedBox(height: AppSpace.x2),
             Text(
               'Observações sobre o treino',

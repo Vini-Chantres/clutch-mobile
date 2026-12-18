@@ -1179,16 +1179,6 @@ class TrainController extends ChangeNotifier {
     return lines;
   }
 
-  static String effortZone(int effort) => effort <= 2
-      ? 'leve'
-      : effort <= 4
-      ? 'moderado'
-      : effort <= 6
-      ? 'difícil'
-      : effort <= 8
-      ? 'muito difícil'
-      : 'máximo';
-
   /// Grupos do cartão de compartilhar: até 5, do maior para o menor.
   List<(String, String)> shareGroups() {
     final d = draft;

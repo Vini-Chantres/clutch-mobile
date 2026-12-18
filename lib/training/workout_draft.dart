@@ -59,6 +59,10 @@ class WorkoutDraft {
 
   int get recordedSetCount => exercises.fold(0, (sum, e) => sum + e.sets.where((s) => s.recorded).length);
 
+  /// Séries registradas sem aquecimento (o aviso de PSE 0–1 olha estas).
+  int get recordedWorkSetCount =>
+      exercises.fold(0, (sum, e) => sum + e.sets.where((s) => s.recorded && s.setType != 'warmup').length);
+
   Json toJson() => {
         'RoutineId': routineId,
         'RoutineName': routineName,

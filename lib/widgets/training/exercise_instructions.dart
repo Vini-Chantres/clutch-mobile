@@ -4,10 +4,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'exercise_video_player.dart';
 import '../../api/api_client.dart';
 import '../../api/api_result.dart';
 import '../../api/training_api.dart';
-import '../../app/format.dart';
 import '../../auth/auth_state.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
@@ -49,6 +49,8 @@ class _ExerciseInstructionsState extends State<ExerciseInstructions> {
   bool _videoBusy = false, _mediaLoading = false;
   String? _videoError;
   final _youtube = TextEditingController();
+  /// O player só nasce no toque: o WebView não pesa na abertura do modal.
+  bool _playing = false;
 
   TrainingApi? _api;
   bool _isPersonal = false;
@@ -79,6 +81,7 @@ class _ExerciseInstructionsState extends State<ExerciseInstructions> {
       _current = widget.exercise;
       _videoError = null;
       _youtube.clear();
+      _playing = false;
       _loadResolvedMedia();
     }
   }
@@ -245,7 +248,8 @@ class _ExerciseInstructionsState extends State<ExerciseInstructions> {
   }
 
   /// A animação é o que ensina o movimento: vem antes do texto. Vídeo (YouTube ou MP4)
-  /// abre no player do sistema — o app não embute player.
+  /// toca dentro do app: a capa com o play vira o player ao tocar (18/12/2026 — antes
+  /// abria fora, no youtube.com, o que não pode acontecer).
   Widget _media(BuildContext context) {
     final c = context.colors;
     final e = _current;
@@ -274,11 +278,13 @@ class _ExerciseInstructionsState extends State<ExerciseInstructions> {
           label: label,
           child: Image.network(url, fit: BoxFit.contain, width: double.infinity, errorBuilder: (_, _, _) => empty(label)),
         );
-    Widget video(String? url, String label) => Semantics(
+    Widget video({String? youtubeId, String? mp4Url}) => _playing
+        ? ExerciseVideoPlayer(key: ValueKey(youtubeId ?? mp4Url), youtubeId: youtubeId, mp4Url: mp4Url)
+        : Semantics(
           button: true,
           label: 'Vídeo de ${e.name}',
           child: GestureDetector(
-            onTap: () => openExternal(url),
+            onTap: () => setState(() => _playing = true),
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -295,8 +301,8 @@ class _ExerciseInstructionsState extends State<ExerciseInstructions> {
         );
 
     final youtubeId = e.youtubeEmbedUrl == null ? null : e.youtubeVideoId;
-    if (youtubeId != null) return frame(video('https://www.youtube.com/watch?v=$youtubeId', e.name), aspect: 16 / 9);
-    if (e.safeVideoUrl != null) return frame(video(e.safeVideoUrl, e.name), aspect: 16 / 9);
+    if (youtubeId != null) return frame(video(youtubeId: youtubeId), aspect: 16 / 9);
+    if (e.safeVideoUrl != null) return frame(video(mp4Url: e.safeVideoUrl), aspect: 16 / 9);
     if (_mediaLoading && _hasResolvableMedia) return frame(empty('Carregando vídeo de ${e.name}'));
     if (e.animacao != null) return frame(image(e.animacao!, 'Animação de ${e.name}'));
     if (e.capa != null) return frame(image(e.capa!, e.name));

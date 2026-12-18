@@ -7,6 +7,7 @@ import '../../api/training_api.dart';
 import '../../app/format.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../../training/effort_levels.dart';
 import '../../training/training_models.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/buttons.dart';
@@ -310,6 +311,7 @@ class _SessionHistoryState extends State<SessionHistory> {
                         text: '/10',
                         style: mono(context, size: 6.4, color: c.textMuted),
                       ),
+                      TextSpan(text: ' · ${EffortLevels.name(d.perceivedEffort!)}', style: TextStyle(color: c.text)),
                     ],
                   ),
                 ),

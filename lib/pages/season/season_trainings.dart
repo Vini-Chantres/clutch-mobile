@@ -24,11 +24,15 @@ import 'season_ui.dart';
 /// `SeasonTrainings.razor`: aba Treinos (fase 2). Semanas, dias e sessões com estado; o personal
 /// aprova a semana ou abre a sessão na gaveta para editar.
 class SeasonTrainings extends StatefulWidget {
-  const SeasonTrainings({super.key, required this.api, required this.season, required this.catalog});
+  const SeasonTrainings({super.key, required this.api, required this.season, required this.catalog, this.week, this.onWeek});
 
   final SeasonApi api;
   final SeasonInfo season;
   final SeasonCatalog catalog;
+
+  /// Semana aberta, guardada no endereço pela página.
+  final int? week;
+  final ValueChanged<int>? onWeek;
 
   @override
   State<SeasonTrainings> createState() => _SeasonTrainingsState();
@@ -38,7 +42,8 @@ class _SeasonTrainingsState extends State<SeasonTrainings> {
   SeasonTrainingOverview? _overview;
   SeasonTrainingWeek? _week;
   String? _error;
-  bool _busy = false;
+  bool _busy = false, _copying = false;
+  final _copyTo = <int>{};
 
   SeasonApi get _api => widget.api;
   String get _id => widget.season.id;
@@ -54,7 +59,8 @@ class _SeasonTrainingsState extends State<SeasonTrainings> {
     if (!mounted) return;
     if (!overview.isSuccess) return setState(() => _error = overview.error);
     setState(() => _overview = overview.value);
-    await _open(overview.value!.currentWeek);
+    final wanted = widget.week;
+    await _open(overview.value!.weeks.any((w) => w.week == wanted) ? wanted! : overview.value!.currentWeek);
   }
 
   Future<void> _open(int week) async {
@@ -62,8 +68,35 @@ class _SeasonTrainingsState extends State<SeasonTrainings> {
     if (!mounted) return;
     setState(() {
       _error = result.isSuccess ? null : result.error;
+      _copying = false;
+      _copyTo.clear();
       if (result.isSuccess) _week = result.value;
     });
+  }
+
+  Future<void> _goWeek(int week) async {
+    await _open(week);
+    if (mounted && _week?.week == week) widget.onWeek?.call(week);
+  }
+
+  Future<void> _copy(String scope) async {
+    final weeks = scope == 'weeks' ? (_copyTo.toList()..sort()) : null;
+    await _run(() => _api.copyWeek(_id, _week!.week, scope, weeks));
+    if (mounted && _error == null) setState(() => _copying = false);
+  }
+
+  /// O plano que o aluno já tinha só é arquivado com o sim do personal.
+  Future<void> _decidePrevious(bool archive) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await _api.decidePreviousPlan(_id, archive);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!result.isSuccess) return setState(() => _error = result.error);
+    setState(() => _overview = result.value);
+    await _open(_week!.week);
   }
 
   String _modality(String id) => widget.catalog.find(id)?.name ?? id;
@@ -109,7 +142,8 @@ class _SeasonTrainingsState extends State<SeasonTrainings> {
       eyebrow: 'Semana ${s.week}',
       title: s.title,
       subtitle: '${_modality(s.modalityId)} · ${s.phase}',
-      builder: (_) => SeasonSessionEditor(api: _api, seasonId: _id, session: s, weekStart: w.start, modalityName: _modality(s.modalityId)),
+      builder: (_) => SeasonSessionEditor(api: _api, seasonId: _id, session: s, weekStart: w.start, modalityName: _modality(s.modalityId),
+          keepsModel: w.keepsModel, lastWeek: s.week >= w.weeks),
     );
     if (saved != null && mounted) await _saved(saved);
   }
@@ -138,6 +172,16 @@ class _SeasonTrainingsState extends State<SeasonTrainings> {
           : null,
       children: [
             if (_error != null) SeasonWarn(_error!),
+            if (o?.canManage == true && w?.previousPlan != null)
+              SeasonAsk(
+                title: TextSpan(text: 'Arquivar o plano atual “${w!.previousPlan}”?'),
+                text: 'A temporada passa a ser o treino do aluno. Arquivado, o plano fica no histórico e pode ser clonado.',
+                children: [
+                  AppButton.primary(label: 'Sim, arquivar', onPressed: _busy ? null : () => _decidePrevious(true)),
+                  AppButton(label: 'Manter os dois', onPressed: _busy ? null : () => _decidePrevious(false)),
+                ],
+              ),
+            for (final n in w?.notices ?? const <String>[]) seasonCallout(context, n),
             if (o == null || w == null)
               Text('Carregando os treinos…', style: muted)
             else ...[
@@ -174,11 +218,49 @@ class _SeasonTrainingsState extends State<SeasonTrainings> {
                   spacing: AppSpace.x1,
                   runSpacing: AppSpace.x1,
                   children: [
+                    if (w.keepsModel && w.week < w.weeks)
+                      AppButton(
+                        label: 'Copiar esta semana para…',
+                        onPressed: _busy ? null : () => setState(() {
+                          _copying = !_copying;
+                          _copyTo.clear();
+                        }),
+                      ),
                     AppButton(label: 'Gerar a semana de novo', onPressed: _busy ? null : () => _run(() => _api.regenerateWeek(_id, w.week))),
                     AppButton.primary(
                       label: w.pending > 0 ? 'Aprovar ${w.pending} ${w.pending == 1 ? 'sessão' : 'sessões'}' : 'Semana aprovada',
                       onPressed: _busy || w.pending == 0 ? null : () => _run(() => _api.approveWeek(_id, w.week)),
                     ),
+                  ],
+                ),
+              if (_copying)
+                SeasonAsk(
+                  title: TextSpan(children: [
+                    const TextSpan(text: 'Copiar a semana '),
+                    TextSpan(text: '${w.week}', style: monoInherit),
+                    const TextSpan(text: ' para…'),
+                  ]),
+                  text: 'Cópia igual, sem progressão. Semanas aprovadas ou editadas não mudam.',
+                  children: [
+                    Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
+                      AppButton(label: 'A próxima', onPressed: _busy ? null : () => _copy('next')),
+                      AppButton(label: 'Até o fim da fase', onPressed: _busy ? null : () => _copy('phase')),
+                    ]),
+                    Text('Ou escolha as semanas:', style: TextStyle(color: c.textMuted, fontSize: 12.5)),
+                    Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
+                      for (final s in o.weeks)
+                        if (s.week != w.week)
+                          PerfChip(
+                            label: 'S${s.week}',
+                            selected: _copyTo.contains(s.week),
+                            onTap: () => setState(() => _copyTo.remove(s.week) ? null : _copyTo.add(s.week)),
+                          ),
+                    ]),
+                    Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
+                      AppButton.primary(
+                          label: 'Copiar para as escolhidas', onPressed: _busy || _copyTo.isEmpty ? null : () => _copy('weeks')),
+                      AppButton(label: 'Cancelar', onPressed: () => setState(() => _copying = false)),
+                    ]),
                   ],
                 ),
               for (var d = 0; d < 7; d++) _day(context, w, d, o.canManage),
@@ -187,8 +269,8 @@ class _SeasonTrainingsState extends State<SeasonTrainings> {
                 'na sua fila na sexta anterior. Abra a sessão para trocar exercício, mudar séries, blocos e zonas, '
                 'mover de dia ou adiar. O aluno só vê o que você aprovou'
                 '${o.approvalMode == 'auto' ? ' ou o que liberou sozinho' : ''}. O liberado vai para o aluno: '
-                'musculação no treino de hoje, endurance no calendário e no relógio. Na 1ª musculação liberada, '
-                'o plano de treino atual dele é arquivado (fica no histórico).',
+                'musculação no treino de hoje, endurance no calendário e no relógio. '
+                '${w.keepsModel ? 'Ao editar uma sessão, você escolhe se as próximas semanas seguem a mudança. Na 1ª musculação liberada, você decide se o plano atual do aluno é arquivado.' : 'Na 1ª musculação liberada, o plano de treino atual dele é arquivado (fica no histórico).'}',
                 style: TextStyle(color: c.textMuted, fontSize: 12.5),
               ),
             ],
@@ -207,7 +289,7 @@ class _SeasonTrainingsState extends State<SeasonTrainings> {
       button: true,
       selected: selected,
       child: GestureDetector(
-        onTap: () => _open(s.week),
+        onTap: () => _goWeek(s.week),
         child: Container(
           constraints: const BoxConstraints(minHeight: kMinTouch),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -294,6 +376,10 @@ class _SeasonTrainingsState extends State<SeasonTrainings> {
                   ]),
                   style: TextStyle(color: c.textMuted, fontSize: 11.5),
                 ),
+                if (s.exercises?.any((e) => e.alert != null) == true)
+                  Text('Exercício com aviso', style: TextStyle(color: c.above, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                if (s.gym && (s.exercises ?? const []).isEmpty && canManage)
+                  Text('Sem exercícios: monte o treino', style: TextStyle(color: c.textMuted, fontSize: 11.5)),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: AppSpace.x1, vertical: 1),
                   decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.pill)),
@@ -318,6 +404,8 @@ class SeasonSessionEditor extends StatefulWidget {
     required this.session,
     required this.weekStart,
     required this.modalityName,
+    this.keepsModel = false,
+    this.lastWeek = false,
   });
 
   final SeasonApi api;
@@ -328,6 +416,12 @@ class SeasonSessionEditor extends StatefulWidget {
   final DateTime weekStart;
   final String modalityName;
 
+  /// A edição pode valer para as próximas semanas (temporadas das regras novas).
+  final bool keepsModel;
+
+  /// Última semana da temporada: não há próximas para aplicar.
+  final bool lastWeek;
+
   @override
   State<SeasonSessionEditor> createState() => _SeasonSessionEditorState();
 }
@@ -336,6 +430,12 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
   late final SeasonTrainingSession _s = widget.session;
   late List<SeasonTrainingExercise> _exercises = [...?_s.exercises];
   late final List<SeasonBlock> _blocks = [...?_s.blocks];
+  bool _blocksChanged = false;
+
+  /// Ação à espera de "Aplicar nas próximas semanas?" (SES-10).
+  String? _ask;
+  int? _swapping;
+  List<SeasonExerciseOption>? _options;
   late final int _offset = _s.fromWeek == null ? 0 : 7;
   late int _day = _s.day + _offset;
   late final TextEditingController _note = TextEditingController(text: _s.note);
@@ -364,7 +464,7 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
     final catalog = _catalog!;
     final plan = SeasonSessionRoutine.toPlan(_s.title, _routine, _exercises, catalog);
     final draft = await Navigator.of(context).push<PlanDraft>(MaterialPageRoute(
-      builder: (_) => _SessionBuilderPage(title: _s.title, catalog: catalog, plan: plan),
+      builder: (_) => _SessionBuilderPage(title: _s.title, catalog: catalog, plan: plan, guide: _s.guide),
     ));
     if (draft == null || !mounted) return;
     final r = draft.toCreateRoutines().first;
@@ -379,7 +479,65 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
       _exercises = SeasonSessionRoutine.summary(_routine!, catalog);
       _routineChanged = true;
     });
+    // Salvou no editor: já oferece gravar, para a sessão aparecer editada na fila.
+    if (widget.keepsModel) await _save(_s.status == 'approved' ? 'approve' : 'save');
   }
+
+  bool get _quickEdit => widget.keepsModel && _routine != null && _routine!.exercises.length == _exercises.length;
+  bool get _contentChanged => _s.gym ? _routineChanged : _blocksChanged;
+
+  void _edit(RoutineInput routine, void Function() summary) => setState(() {
+    _routine = routine;
+    _routineChanged = true;
+    summary();
+  });
+
+  void _changeSets(int i, int delta) {
+    final before = _routine!.exercises[i].sets.length;
+    final next = SeasonSessionRoutine.changeSets(_routine!, i, delta);
+    _edit(next, () => _exercises[i] = _exercises[i].copyWith(sets: _exercises[i].sets + next.exercises[i].sets.length - before));
+  }
+
+  void _changeRir(int i, int delta) {
+    final rir = (_exercises[i].rir + delta).clamp(0, 5);
+    _edit(SeasonSessionRoutine.changeRir(_routine!, i, rir), () => _exercises[i] = _exercises[i].copyWith(rir: rir));
+  }
+
+  void _removeExercise(int i) => _edit(SeasonSessionRoutine.remove(_routine!, i), () {
+    _exercises.removeAt(i);
+    _swapping = null;
+  });
+
+  Future<void> _openSwap(int i) async {
+    if (_swapping == i) return setState(() => _swapping = null);
+    setState(() {
+      _swapping = i;
+      _options = null;
+      _error = null;
+    });
+    final e = _exercises[i];
+    final result = await widget.api.exerciseOptions(e.pattern, e.exerciseId);
+    if (!mounted || _swapping != i) return;
+    setState(() {
+      if (result.isSuccess) {
+        _options = result.value!.where((o) => o.id != e.exerciseId).toList();
+      } else {
+        _swapping = null;
+        _error = result.error;
+      }
+    });
+  }
+
+  // O aviso era do exercício antigo; a API confere o novo ao salvar.
+  void _swap(int i, SeasonExerciseOption option) => _edit(SeasonSessionRoutine.swap(_routine!, i, option.id), () {
+    _exercises[i] = _exercises[i].copyWith(exerciseId: option.id, name: option.name, swapped: true);
+    _swapping = null;
+  });
+
+  void _setBlocks(void Function() change) => setState(() {
+    change();
+    _blocksChanged = true;
+  });
 
   void _duration(int i, int delta) {
     final b = _blocks[i];
@@ -390,7 +548,7 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
         : b.duration < 10
         ? 1.0
         : 5.0;
-    setState(() => _blocks[i] = b.copyWith(duration: math.max(step, b.duration + step * delta)));
+    _setBlocks(() => _blocks[i] = b.copyWith(duration: math.max(step, b.duration + step * delta)));
   }
 
   void _addBlock(bool interval) {
@@ -399,11 +557,18 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
     final block = interval
         ? SeasonBlock(title: 'Intervalado', count: 4, duration: unit == 'm' ? 100 : 2, zone: 'Z4', rest: '1 min', unit: unit)
         : SeasonBlock(title: 'Contínuo', duration: unit == 'm' ? 400 : 10, zone: 'Z2', unit: unit);
-    setState(() => _blocks.insert(math.max(0, _blocks.length - 1), block));
+    _setBlocks(() => _blocks.insert(math.max(0, _blocks.length - 1), block));
   }
 
   Future<void> _save(String action) async {
+    if (!widget.keepsModel) return _send(action, _routineChanged && _swapNext);
+    if (action == 'skip' || !_contentChanged || widget.lastWeek) return _send(action, false);
+    setState(() => _ask = action);
+  }
+
+  Future<void> _send(String action, bool forward) async {
     setState(() {
+      _ask = null;
       _busy = true;
       _error = null;
     });
@@ -412,13 +577,16 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
       'action': action,
       'day': _day,
       // Sem treino montado, a lista segue como foi gerada (ou ajustada antes): a API não perde a edição.
-      'content': !_s.gym
+      // Nas regras novas só vai o que mudou: a sessão intocada é gravada como está.
+      'content': widget.keepsModel && (action == 'skip' || !_contentChanged)
+          ? null
+          : !_s.gym
           ? {'exercises': null, 'blocks': [for (final b in _blocks) b.toJson()]}
           : _routine != null
           ? {'exercises': null, 'blocks': null, 'routine': _routine!.toJson()}
           : {'exercises': [for (final e in _exercises) e.toRequest()], 'blocks': null},
       'note': _note.text.trim().isEmpty ? null : _note.text.trim(),
-      'applySwapsToNextWeeks': _routineChanged && _swapNext,
+      'applySwapsToNextWeeks': forward,
     });
     if (!mounted) return;
     setState(() => _busy = false);
@@ -466,13 +634,21 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
         if (_s.gym) ...[
           Text('Exercícios', style: h4),
           const SizedBox(height: AppSpace.x1),
-          for (final e in _exercises) _exercise(context, e),
+          if (_s.guide != null) Padding(padding: const EdgeInsets.only(bottom: AppSpace.x1), child: Text(_s.guide!, style: label)),
+          if (_exercises.isEmpty) seasonCallout(context, 'Sessão sem exercícios. Monte o treino para poder aprovar.'),
+          for (final (i, e) in _exercises.indexed) _exercise(context, i, e, label),
           Align(
             alignment: Alignment.centerLeft,
-            child: PerfButton(label: _routine == null ? 'Montar treino' : 'Editar treino', onTap: _busy || _loadingCatalog ? null : _openBuilder),
+            child: PerfButton(
+                label: _routine == null || _exercises.isEmpty
+                    ? 'Montar treino'
+                    : widget.keepsModel
+                    ? 'Abrir no editor completo'
+                    : 'Editar treino',
+                 onTap: _busy || _loadingCatalog ? null : _openBuilder),
           ),
           if (_loadingCatalog) Text('Carregando o catálogo…', style: label),
-          if (_routineChanged) ...[
+          if (_routineChanged && !widget.keepsModel) ...[
             Text('Treino montado. Salve o rascunho ou aprove para gravar.', style: TextStyle(color: c.text, fontSize: 13)),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
@@ -502,11 +678,22 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
         AppTextField(label: 'Recado para o aluno', controller: _note, hint: 'Ex.: foco na técnica da virada hoje', maxLength: 500, maxLines: 3),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: AppSpace.x1), child: SeasonWarn(_error!)),
         const SizedBox(height: AppSpace.x2),
-        Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
+        if (_ask case final asked?)
+          SeasonAsk(
+            title: const TextSpan(text: 'Aplicar estas mudanças nas próximas semanas?'),
+            text: 'As próximas seguem esta sessão, só com a progressão da fase. As que você já aprovou ou editou não mudam.',
+            children: [
+              AppButton.primary(label: 'Sim, a partir da próxima', onPressed: _busy ? null : () => _send(asked, true)),
+              AppButton(label: 'Só nesta semana', onPressed: _busy ? null : () => _send(asked, false)),
+              AppButton(label: 'Cancelar', onPressed: _busy ? null : () => setState(() => _ask = null)),
+            ],
+          )
+        else
+          Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
           AppButton(label: 'Pular', onPressed: _busy ? null : () => _save('skip')),
           AppButton(label: 'Voltar ao gerado', onPressed: _busy ? null : _reset),
           AppButton(label: 'Salvar rascunho', onPressed: _busy ? null : () => _save('save')),
-          AppButton.primary(label: 'Aprovar', onPressed: _busy ? null : () => _save('approve')),
+          AppButton.primary(label: 'Aprovar', onPressed: _busy || (_s.gym && _exercises.isEmpty) ? null : () => _save('approve')),
         ]),
       ],
     );
@@ -535,13 +722,43 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
     ),
   );
 
-  /// Resumo do exercício: o treino se edita no montador.
-  Widget _exercise(BuildContext context, SeasonTrainingExercise e) {
+  /// Resumo do exercício, com os ajustes rápidos das regras novas; o resto se edita no montador.
+  Widget _exercise(BuildContext context, int i, SeasonTrainingExercise e, TextStyle label) {
     final c = context.colors;
     final kg = e.targetKg == null ? '' : ' · ${seasonNumber(e.targetKg!, 1)} kg';
     return _box(context, [
       Text(e.name, style: TextStyle(color: c.text, fontSize: 14, fontWeight: FontWeight.w600)),
       Text('${e.sets} × ${e.reps} · RIR ${e.rir}$kg', style: mono(context, size: 12, color: c.textMuted)),
+      if (e.alert != null) SeasonWarn(e.alert!),
+      if (_quickEdit) ...[
+        Wrap(spacing: AppSpace.x2, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          _kv('Séries', label, SeasonStepper(
+            value: '${e.sets}',
+            label: 'séries de ${e.name}',
+            onMinus: () => _changeSets(i, -1),
+            onPlus: () => _changeSets(i, 1),
+          )),
+          _kv('RIR', label, SeasonStepper(
+            value: '${e.rir}',
+            label: 'RIR em ${e.name}',
+            onMinus: () => _changeRir(i, -1),
+            onPlus: () => _changeRir(i, 1),
+          )),
+          PerfButton(label: 'Trocar', expanded: _swapping == i, onTap: () => _openSwap(i)),
+          _remove('Remover ${e.name}', () => _removeExercise(i)),
+        ]),
+        if (_swapping == i)
+          if (_options == null)
+            Text('Carregando…', style: label)
+          else if (_options!.isEmpty)
+            Text('Sem outro exercício do mesmo padrão. Use o editor completo.', style: label)
+          else
+            AppSelect<SeasonExerciseOption?>(
+              value: null,
+              options: [(null, 'Trocar por…'), for (final o in _options!) (o, o.name)],
+              onChanged: (o) => o == null ? null : _swap(i, o),
+            ),
+      ],
     ]);
   }
 
@@ -558,8 +775,8 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
           _kv('Repetições', label, SeasonStepper(
             value: '${b.count}',
             label: 'repetições',
-            onMinus: () => setState(() => _blocks[i] = b.copyWith(count: (b.count! - 1).clamp(1, 60))),
-            onPlus: () => setState(() => _blocks[i] = b.copyWith(count: (b.count! + 1).clamp(1, 60))),
+            onMinus: () => _setBlocks(() => _blocks[i] = b.copyWith(count: (b.count! - 1).clamp(1, 60))),
+            onPlus: () => _setBlocks(() => _blocks[i] = b.copyWith(count: (b.count! + 1).clamp(1, 60))),
           )),
         _kv(b.count == null ? 'Duração' : 'Cada', label, SeasonStepper(
           value: seasonNumber(b.duration, 2),
@@ -574,10 +791,10 @@ class _SeasonSessionEditorState extends State<SeasonSessionEditor> {
           style: mono(context, size: 13, color: c.text),
           dropdownColor: c.surface2,
           items: [for (final z in seasonZones) DropdownMenuItem(value: z, child: Text(z))],
-          onChanged: (z) => setState(() => _blocks[i] = b.copyWith(zone: z)),
+          onChanged: (z) => _setBlocks(() => _blocks[i] = b.copyWith(zone: z)),
         )),
         if (b.rest != null) Text.rich(TextSpan(children: [const TextSpan(text: 'pausa '), TextSpan(text: b.rest, style: monoInherit)]), style: label),
-        _remove('Remover bloco', () => setState(() => _blocks.removeAt(i))),
+        _remove('Remover bloco', () => _setBlocks(() => _blocks.removeAt(i))),
       ]),
     ]);
   }
@@ -620,11 +837,14 @@ class SeasonStepper extends StatelessWidget {
 
 /// O montador da Biblioteca em tela cheia para a sessão (uma rotina só).
 class _SessionBuilderPage extends StatelessWidget {
-  const _SessionBuilderPage({required this.title, required this.catalog, required this.plan});
+  const _SessionBuilderPage({required this.title, required this.catalog, required this.plan, this.guide});
 
   final String title;
   final List<Exercise> catalog;
   final WorkoutPlan plan;
+
+  /// Faixas da fase (séries, repetições, RIR).
+  final String? guide;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -637,6 +857,7 @@ class _SessionBuilderPage extends StatelessWidget {
             child: PerfButton(label: '‹ Voltar à sessão', onTap: () => Navigator.of(context).pop()),
           ),
           const SizedBox(height: AppSpace.x2),
+          if (guide != null) ...[seasonCallout(context, guide!), const SizedBox(height: AppSpace.x2)],
           PlanBuilder(
             catalog: catalog,
             singleRoutine: true,

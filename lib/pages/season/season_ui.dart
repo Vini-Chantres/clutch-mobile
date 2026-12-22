@@ -28,6 +28,47 @@ Widget swatch(Color color, {double size = 10}) => Container(
   decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
 );
 
+/// `.ssn-callout`: explicação dentro da tela, sem alerta.
+Widget seasonCallout(BuildContext context, String text) => Container(
+  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: AppSpace.x1),
+  decoration: BoxDecoration(color: context.colors.surface2, borderRadius: BorderRadius.circular(AppRadius.md)),
+  child: Text(text, style: TextStyle(color: context.colors.sand, fontSize: 13)),
+);
+
+/// `.ssn-ask`: pergunta dentro da tela (arquivar o plano, aplicar nas próximas semanas, copiar).
+class SeasonAsk extends StatelessWidget {
+  const SeasonAsk({super.key, required this.title, required this.text, required this.children});
+  final InlineSpan title;
+  final String text;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.x2),
+        decoration: BoxDecoration(
+          color: c.surface2,
+          border: Border.all(color: c.accent),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.x1,
+          children: [
+            Text.rich(title, style: TextStyle(color: c.text, fontSize: 14, fontWeight: FontWeight.w700)),
+            Text(text, style: TextStyle(color: c.textMuted, fontSize: 12.5)),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// `.ssn-warn`: aviso com o selo "!".
 class SeasonWarn extends StatelessWidget {
   const SeasonWarn(this.text, {super.key, this.action});

@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../layout/student_nav.dart';
 import '../../api/api_client.dart';
 import '../../api/links_api.dart';
 import '../../api/progress_api.dart';
@@ -65,7 +66,7 @@ class StudentProgressPage extends StatefulWidget {
 
 class _StudentProgressPageState extends State<StudentProgressPage> {
   String _title = 'Evolução do aluno';
-  String _back = '/alunos';
+  late String _back = studentSheet(widget.studentId, 'evolucao');
 
   @override
   void initState() {

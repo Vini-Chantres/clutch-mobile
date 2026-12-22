@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../layout/main_shell.dart' show goBackTo;
+import '../../layout/student_nav.dart';
 import '../../api/api_client.dart';
 import '../../api/api_result.dart';
 import '../../api/dashboard_api.dart';
@@ -58,7 +60,10 @@ typedef _Pending = ({String id, String name, bool awaitingMyResponse, _InviteKin
 /// alertas em código curto e o resto no ⋯ e na ficha. A lista do gestor de
 /// academia fica de fora: o papel está desligado (academias), como no route_table.
 class PersonalPlansPage extends StatefulWidget {
-  const PersonalPlansPage({super.key});
+  const PersonalPlansPage({super.key, this.sheet, this.tab});
+
+  /// Ficha aberta pelo endereço (`/alunos?ficha=…&aba=…`): é para onde volta o Voltar das telas do aluno.
+  final String? sheet, tab;
 
   // 25 por página (PROMPT 13): 39 alunos cabem em duas páginas.
   static const pageSize = 25;
@@ -100,6 +105,12 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
     _query.addListener(() => setState(() => _page = 1));
     _message.addListener(() => setState(() {}));
     _load();
+  }
+
+  @override
+  void didUpdateWidget(PersonalPlansPage old) {
+    super.didUpdateWidget(old);
+    if (old.sheet != widget.sheet) _openFromAddress();
   }
 
   @override
@@ -156,6 +167,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
         _error ??= assisted.error;
       }
     });
+    _openFromAddress();
   }
 
   // ─── Lista ───
@@ -456,15 +468,47 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
 
   // ─── Ficha ───
 
-  Future<void> _openSheet(RosterStatus status, StudentTab tab, {bool startCreating = false, bool endurance = false}) {
+  bool _sheetOpen = false;
+
+  bool get _hasAddress => (currentAddress(context) ?? '').startsWith('/alunos');
+
+  /// Depois do quadro: o endereço muda no meio da montagem da tela.
+  void _openFromAddress() {
+    final id = widget.sheet;
+    if (id == null || _sheetOpen || _students == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _sheetOpen || widget.sheet != id) return;
+      final status = _statuses.where((s) => s.student.studentId == id).firstOrNull;
+      if (status == null) return goBackTo(context, '/alunos');
+      _openSheet(status, StudentTab.values.asNameMap()[widget.tab] ?? StudentTab.treinos, endurance: widget.tab == 'endurance');
+    });
+  }
+
+  Future<void> _openSheet(RosterStatus status, StudentTab tab, {bool startCreating = false, bool endurance = false}) async {
+    final id = status.student.studentId;
+    if (_hasAddress && widget.sheet != id) context.go(studentSheet(id, endurance ? 'endurance' : tab.name));
+    _sheetOpen = true;
+    await _showSheet(status, tab, startCreating, endurance);
+    _sheetOpen = false;
+    // Fechou a ficha (e não saiu dela por um link): o endereço volta à lista.
+    if (mounted && widget.sheet == id && _hasAddress && !currentAddress(context)!.startsWith('/alunos/')) goBackTo(context, '/alunos');
+  }
+
+  Future<void> _showSheet(RosterStatus status, StudentTab tab, bool startCreating, bool endurance) {
     final student = status.student;
     var current = tab, creating = startCreating, inEndurance = endurance;
     var atendimento = student.atendimento;
+    // Trocar de aba fica no mesmo nível: não vira mais um passo do Voltar.
+    void address() {
+      if (_hasAddress) goBackTo(context, studentSheet(student.studentId, current == StudentTab.treinos && inEndurance ? 'endurance' : current.name));
+    }
+
     return showSideDrawer<void>(
       context,
       title: student.name,
       subtitle: (student.objetivo ?? '').trim().isEmpty ? 'Objetivo não informado' : student.objetivo,
       expandable: true,
+      keepScroll: true,
       builder: (sheet) => StatefulBuilder(builder: (sheet, setSheet) {
         final c = sheet.colors;
         return Column(
@@ -509,6 +553,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
                         onTap: () => setSheet(() {
                           current = key;
                           creating = false;
+                          address();
                         }),
                       ),
                   ],
@@ -521,6 +566,7 @@ class _PersonalPlansPageState extends State<PersonalPlansPage> {
               child: _tabBody(sheet, student, current, creating, inEndurance, (v) => setSheet(() {
                     inEndurance = v;
                     creating = false;
+                    address();
                   })),
             ),
           ],

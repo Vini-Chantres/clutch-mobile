@@ -8,6 +8,8 @@ import '../../api/api_client.dart';
 import '../../api/endurance_api.dart';
 import '../../api/season_api.dart';
 import '../../auth/auth_state.dart';
+import '../../layout/main_shell.dart' show goBackTo;
+import '../../layout/student_nav.dart';
 import '../../season/season_models.dart';
 import '../../season/season_progress_models.dart';
 import '../../season/season_training_models.dart';
@@ -28,9 +30,13 @@ import 'season_views.dart';
 /// `SeasonPage.razor`: `/temporada` (aluno), `/alunos/:id/temporada` e `/pacientes/:id/temporada`.
 /// Só o personal monta; aluno, nutricionista e gestor só veem.
 class SeasonPage extends StatefulWidget {
-  const SeasonPage({super.key, this.studentId, this.api});
+  const SeasonPage({super.key, this.studentId, this.view, this.week, this.api});
 
   final String? studentId;
+
+  /// Visão (macro, treinos ou aluno) e semana abertas: ficam no endereço para o Voltar cair nelas.
+  final String? view;
+  final int? week;
 
   /// Injetável para teste; por padrão, o cliente do app.
   final SeasonApi? api;
@@ -47,7 +53,10 @@ class _SeasonPageState extends State<SeasonPage> {
   SeasonPlan? _preview;
   String? _loadError, _saveError, _previewError;
   bool _busy = false, _previewing = false, _editing = false, _conflict = false, _freeLogged = false;
-  String _view = 'macro';
+  late String _view = const {'macro', 'treinos', 'aluno'}.contains(widget.view) ? widget.view! : 'macro';
+  List<SeasonBaseOption> _bases = const [];
+  SeasonBaseReview? _review;
+  (String?,)? _reviewed;
   SeasonTrainingWeek? _thisWeek;
   SeasonProgress? _progress;
   Timer? _debounce;
@@ -93,10 +102,46 @@ class _SeasonPageState extends State<SeasonPage> {
         return;
       }
       _ctx = current.value;
-      _draft = _ctx!.season?.draft ?? (_ctx!.canManage ? _newDraft(_ctx!.isNewStudent) : null);
+      _draft = _ctx!.season?.draft ?? (_ctx!.canManage ? _newDraft() : null);
     });
+    await _loadBases();
+    if (!mounted) return;
     await _loadThisWeek();
     await _loadProgress();
+  }
+
+  /// Planos que podem ser a base. Com plano ativo, ele já vem escolhido na temporada nova.
+  Future<void> _loadBases() async {
+    final ctx = _ctx;
+    _bases = const [];
+    _review = null;
+    _reviewed = null;
+    if (ctx == null || !ctx.canManage || (_season != null && _season!.rules < 2)) return;
+    final bases = await _api.baseOptions(ctx.ownerId);
+    if (!mounted) return;
+    setState(() {
+      _bases = bases.value ?? const [];
+      final current = _bases.where((b) => b.kind == 'atual').firstOrNull;
+      if (_season == null && current != null) _draft = _draft!.withBase('plano', current.planId);
+    });
+    await _loadReview();
+  }
+
+  /// Exercícios da base com aviso e cuidados da última avaliação, antes de gerar.
+  Future<void> _loadReview() async {
+    final ctx = _ctx, d = _draft;
+    if (ctx == null || d == null || _reviewed == (d.basePlanId,)) return;
+    _reviewed = (d.basePlanId,);
+    final review = await _api.baseReview(ctx.ownerId, d.basePlanId);
+    if (mounted && _reviewed == (d.basePlanId,)) setState(() => _review = review.value);
+  }
+
+  /// Visão e semana no endereço, sem virar um passo a mais do Voltar.
+  void _setView(String view, [int? week]) {
+    setState(() => _view = view);
+    final address = currentAddress(context);
+    if (address == null || !address.contains('/temporada')) return;
+    goBackTo(context, '${Uri.parse(address).path}?visao=$view${week == null ? '' : '&semana=$week'}');
   }
 
   /// Feito × planejado, sinal de semana leve e proposta da próxima temporada (fase 3).
@@ -169,13 +214,13 @@ class _SeasonPageState extends State<SeasonPage> {
     if (!result.isSuccess) return setState(() => _saveError = result.error);
     setState(() {
       _ctx = ctx.withSeason(s.withApplied(result.value!.appliedAt));
-      _view = 'treinos';
     });
+    _setView('treinos');
     await _loadThisWeek();
   }
 
   /// Rascunho vazio: começa na próxima segunda, 12 semanas, semana leve pelo nível.
-  static SeasonDraft _newDraft(bool newStudent) {
+  static SeasonDraft _newDraft() {
     final today = DateUtils.dateOnly(DateTime.now());
     final days = (DateTime.monday - today.weekday + 7) % 7;
     return SeasonDraft(
@@ -184,7 +229,7 @@ class _SeasonPageState extends State<SeasonPage> {
       durationWeeks: 12,
       deloadMode: 'auto',
       distribution: 'pol',
-      firstPhaseSource: newStudent ? 'clutch' : null,
+      firstPhaseSource: 'clutch',
       modalities: const [],
       events: const [],
     );
@@ -196,6 +241,8 @@ class _SeasonPageState extends State<SeasonPage> {
       _saveError = null;
       _previewError = null;
     });
+    // Temporada das regras antigas não tem base.
+    if (_season == null || _season!.rules >= 2) _loadReview();
     _debounce?.cancel();
     final gen = ++_generation;
     if (d.principal == null || (_season != null && !_dirty)) {
@@ -274,7 +321,13 @@ class _SeasonPageState extends State<SeasonPage> {
         alignment: Alignment.centerLeft,
         child: AppButton(
           label: '← Voltar',
-          onPressed: () => context.go(widget.studentId == null ? '/treinos' : _role == Roles.nutritionist ? '/pacientes' : '/alunos'),
+          onPressed: () => goBackTo(
+              context,
+              widget.studentId == null
+                  ? '/treinos'
+                  : _role == Roles.nutritionist
+                  ? '/pacientes'
+                  : studentSheet(widget.studentId!)),
         ),
       ),
       if (_loadError != null)
@@ -301,7 +354,7 @@ class _SeasonPageState extends State<SeasonPage> {
               label: 'Visão',
               options: [('macro', 'Macro'), if (_applied) ('treinos', 'Treinos'), ('aluno', 'Como o aluno vê')],
               value: _view == 'treinos' && !_applied ? 'macro' : _view,
-              onChanged: (v) => setState(() => _view = v),
+              onChanged: _setView,
             ),
           ),
         if (_season != null && ctx.canManage && !_editing)
@@ -323,6 +376,9 @@ class _SeasonPageState extends State<SeasonPage> {
             context: ctx,
             draft: draft,
             onChanged: _onDraft,
+            bases: _bases,
+            review: _review,
+            showBase: _season == null || _season!.rules >= 2,
             existing: _season != null,
             dirty: _dirty,
             busy: _busy,
@@ -341,7 +397,13 @@ class _SeasonPageState extends State<SeasonPage> {
             style: TextStyle(color: c.textMuted, fontSize: 13.5),
           )
         else if (_view == 'treinos' && _applied && !_isStudent)
-          SeasonTrainings(api: _api, season: _season!, catalog: cat)
+          SeasonTrainings(
+            api: _api,
+            season: _season!,
+            catalog: cat,
+            week: widget.week,
+            onWeek: (w) => _setView('treinos', w),
+          )
         else if (_isStudent || _view == 'aluno')
           SeasonStudentView(
             plan: plan,
@@ -362,7 +424,7 @@ class _SeasonPageState extends State<SeasonPage> {
           )
         else ...[
           if (_progress != null && ctx.canManage && !_dirty)
-            SeasonFollowUp(progress: _progress!, busy: _busy, onDecide: _decideLightWeek, onStartNext: _startNext),
+            SeasonFollowUp(progress: _progress!, busy: _busy, newRules: (_season?.rules ?? 1) >= 2, onDecide: _decideLightWeek, onStartNext: _startNext),
           SeasonResult(
             progress: _dirty ? null : _progress,
             plan: plan,
@@ -378,7 +440,8 @@ class _SeasonPageState extends State<SeasonPage> {
         ],
       ],
     ];
-    return ListView(
+    return KeepScroll(builder: (_, scroll) => ListView(
+      controller: scroll,
       padding: const EdgeInsets.fromLTRB(AppSpace.x2, AppSpace.x2, AppSpace.x2, AppSpace.x4),
       children: [
         for (final (i, w) in children.indexed)
@@ -387,6 +450,6 @@ class _SeasonPageState extends State<SeasonPage> {
             child: w,
           ),
       ],
-    );
+    ));
   }
 }

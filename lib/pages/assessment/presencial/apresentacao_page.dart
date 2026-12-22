@@ -1,7 +1,7 @@
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../layout/main_shell.dart' show goBackTo;
 import '../../../api/api_client.dart';
 import '../../../api/assessment_api.dart';
 import '../../../api/dashboard_api.dart';
@@ -115,7 +115,7 @@ class _ApresentacaoPageState extends State<ApresentacaoPage> {
         Row(
           spacing: AppSpace.x1,
           children: [
-            ChipButton(onPressed: () => context.go(_backHref), child: const Text('← Voltar')),
+            ChipButton(onPressed: () => goBackTo(context, _backHref), child: const Text('← Voltar')),
             ChipButton(
               onPressed: _current == null || _busy ? null : _downloadPdf,
               child: Text(_busy ? 'Gerando…' : 'Baixar PDF'),

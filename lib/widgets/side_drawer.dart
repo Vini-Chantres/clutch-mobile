@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../layout/student_nav.dart';
 import '../theme/motion.dart';
 import '../theme/tokens.dart';
 import 'app_icon.dart';
@@ -8,13 +9,15 @@ import 'app_icon.dart';
 /// `SideDrawer` (`.perf-drawer`): gaveta pela direita, tela cheia no celular, com
 /// rótulo opcional, título, subtítulo, fechar e conteúdo rolando. Toque fora ou o voltar
 /// do sistema fecham (Jakob). É o único lugar com sombra (regra 4). [expandable] põe, ao lado do
-/// fechar, o botão que leva a gaveta à tela inteira e de volta (2026-12-15).
+/// fechar, o botão que leva a gaveta à tela inteira e de volta (2026-12-15). [keepScroll] guarda a
+/// rolagem do endereço aberto (a ficha do aluno).
 Future<T?> showSideDrawer<T>(
   BuildContext context, {
   required String title,
   String? subtitle,
   String? eyebrow,
   bool expandable = false,
+  bool keepScroll = false,
   required WidgetBuilder builder,
 }) {
   return showGeneralDialog<T>(
@@ -30,6 +33,7 @@ Future<T?> showSideDrawer<T>(
           subtitle: subtitle,
           eyebrow: eyebrow,
           expandable: expandable,
+          keepScroll: keepScroll,
           child: Builder(builder: builder)),
     ),
     transitionBuilder: (context, animation, _, child) => SlideTransition(
@@ -41,11 +45,11 @@ Future<T?> showSideDrawer<T>(
 }
 
 class _Drawer extends StatefulWidget {
-  const _Drawer({required this.title, this.subtitle, this.eyebrow, this.expandable = false, required this.child});
+  const _Drawer({required this.title, this.subtitle, this.eyebrow, this.expandable = false, this.keepScroll = false, required this.child});
 
   final String title;
   final String? subtitle, eyebrow;
-  final bool expandable;
+  final bool expandable, keepScroll;
   final Widget child;
 
   @override
@@ -83,6 +87,12 @@ class _DrawerState extends State<_Drawer> {
     _router?.routerDelegate.removeListener(_onRoute);
     super.dispose();
   }
+
+  Widget _body(ScrollController? scroll) => SingleChildScrollView(
+        controller: scroll,
+        padding: const EdgeInsets.fromLTRB(AppSpace.x2, AppSpace.x2, AppSpace.x2, 28),
+        child: widget.child,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -153,10 +163,7 @@ class _DrawerState extends State<_Drawer> {
                 ),
               ),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(AppSpace.x2, AppSpace.x2, AppSpace.x2, 28),
-                  child: widget.child,
-                ),
+                child: widget.keepScroll ? KeepScroll(builder: (_, scroll) => _body(scroll)) : _body(null),
               ),
             ],
           ),

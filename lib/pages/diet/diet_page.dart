@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'diet_editor.dart';
 import 'diet_mesa.dart';
 
+import '../../layout/main_shell.dart' show goBackTo;
+import '../../layout/student_nav.dart';
 import '../../api/api_client.dart';
 import '../../api/diets_api.dart';
 import '../../api/links_api.dart';
@@ -79,7 +81,7 @@ class _DietPageState extends State<DietPage> {
   // Só o nutricionista prescreve para outra pessoa: replica a dieta de um paciente para outro.
   bool get _canReplicate => _isPatient && _role == Roles.nutritionist && _diet != null;
 
-  String get _backHref => _isAdmin ? '/admin/users' : _isPatient ? '/pacientes' : '/alunos';
+  String get _backHref => _isAdmin ? '/admin/users' : _isPatient ? '/pacientes' : _target == null ? '/alunos' : studentSheet(_target!, 'dieta');
   String get _title => _target == null
       ? 'Minha dieta'
       : _isAdmin
@@ -367,7 +369,7 @@ class _DietPageState extends State<DietPage> {
         if (_target != null)
           Align(
             alignment: Alignment.centerLeft,
-            child: ChipButton(onPressed: () => context.go(_backHref), child: const Text('← Voltar')),
+            child: ChipButton(onPressed: () => goBackTo(context, _backHref), child: const Text('← Voltar')),
           ),
         Row(children: [Flexible(child: PageTitle(_title)), if (diet?.generatedByAi == true) const AiBadge()]),
       ],

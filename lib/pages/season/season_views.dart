@@ -46,6 +46,9 @@ class _SeasonResultState extends State<SeasonResult> {
 
   SeasonPlan get _p => widget.plan;
   SeasonCatalog get _cat => widget.catalog;
+
+  /// Só as fontes que valem para esta temporada (API antiga: todas do catálogo).
+  List<SeasonEvidence> get _evidence => _p.evidence ?? _cat.evidence;
   List<SeasonModality> get _mods => widget.draft.modalities;
 
   int _load(SeasonWeek w) => _filter == null ? w.load : w.parts.where((x) => x.modalityId == _filter).fold(0, (s, x) => s + x.load);
@@ -252,7 +255,7 @@ class _SeasonResultState extends State<SeasonResult> {
               ),
           ],
         ),
-        if (_cat.evidence.isNotEmpty)
+        if (_evidence.isNotEmpty)
           Container(
             decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(AppRadius.lg)),
             child: Theme(
@@ -264,11 +267,11 @@ class _SeasonResultState extends State<SeasonResult> {
                     'De onde vêm as regras',
                     style: TextStyle(color: c.text, fontWeight: FontWeight.w800, fontSize: 15),
                   ),
-                  trailing: Text('${_cat.evidence.length}', style: mono(context, size: 12, color: c.textMuted)),
+                  trailing: Text('${_evidence.length}', style: mono(context, size: 12, color: c.textMuted)),
                   childrenPadding: const EdgeInsets.fromLTRB(AppSpace.x2, 0, AppSpace.x2, AppSpace.x2),
                   expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final e in _cat.evidence)
+                    for (final e in _evidence)
                       Container(
                         padding: const EdgeInsets.symmetric(vertical: AppSpace.x1),
                         decoration: BoxDecoration(
@@ -820,6 +823,10 @@ class SeasonStudentView extends StatelessWidget {
               ],
             ),
             Text(current.forStudent, style: small),
+            if (w.isLight)
+              seasonCallout(context, 'Semana mais leve de propósito: menos volume para você recuperar e render mais na próxima.')
+            else if (current.phase == 'taper')
+              seasonCallout(context, 'Menos volume de propósito: você chega descansado na prova.'),
             for (final (i, m) in draft.modalities.indexed)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: AppSpace.x1),

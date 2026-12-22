@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'dart:async';
 
+import 'student_nav.dart';
 import '../api/api_client.dart';
 import '../api/billing_api.dart';
 import '../api/endurance_api.dart';
@@ -37,6 +38,13 @@ class MainShell extends StatefulWidget {
 
   @override
   State<MainShell> createState() => _MainShellState();
+}
+
+/// Sobe um nível: volta à tela anterior quando ela é a de destino; senão troca o endereço atual, para
+/// o voltar do celular não cair de novo na tela fechada. Também troca a query no mesmo nível.
+void goBackTo(BuildContext context, String href) {
+  final shell = context.findAncestorStateOfType<_MainShellState>();
+  shell == null ? context.go(href) : shell._backTo(href);
 }
 
 class _MainShellState extends State<MainShell> {
@@ -162,10 +170,18 @@ class _MainShellState extends State<MainShell> {
       _returningTo = null;
     } else {
       _returningTo = null;
+      KeepScroll.forget(widget.href);
       if (_history.isEmpty || _history.last != old.href) _history.add(old.href);
       // ponytail: 50 telas bastam para o voltar; as mais antigas saem.
       if (_history.length > 50) _history.removeAt(0);
     }
+  }
+
+  void _backTo(String href) {
+    if (href == widget.href) return;
+    if (_history.lastOrNull == href) _history.removeLast();
+    _returningTo = href;
+    context.go(href);
   }
 
   Future<bool> _onBack() async {

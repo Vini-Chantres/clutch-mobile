@@ -15,6 +15,6 @@ final Map<String, Widget Function(GoRouterState state)> plansScreens = {
   '/biblioteca-treinos': (s) =>
       LibraryPage(endurance: false, queryStudents: s.uri.queryParametersAll['aluno'] ?? const []),
   '/biblioteca-treinos/endurance': (_) => const LibraryPage(endurance: true),
-  '/alunos': (_) => const PersonalPlansPage(),
+  '/alunos': (s) => PersonalPlansPage(sheet: s.uri.queryParameters['ficha'], tab: s.uri.queryParameters['aba']),
   '/atividades': (s) => StudentActivitiesPage(studentId: s.uri.queryParameters['aluno']),
 };

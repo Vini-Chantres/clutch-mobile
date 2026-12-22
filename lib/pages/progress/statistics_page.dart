@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../layout/student_nav.dart';
 import '../../api/api_client.dart';
 import '../../api/links_api.dart';
 import '../../api/training_api.dart';
@@ -180,7 +181,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
 
   String? get _owner => widget.studentId;
   String get _title => _owner == null ? 'Minhas estatísticas' : _studentName ?? 'Estatísticas do aluno';
-  String get _back => _owner == null ? '/treinos' : '/alunos';
+  String get _back => _owner == null ? '/treinos' : studentSheet(_owner!, 'estatisticas');
   int get _perWeek => StatisticsRules.perWeek(_plan);
   List<PerformanceBaseline> get _planBaseline =>
       _plan == null ? _baseline : _baseline.where((b) => b.planId == _plan!.id).toList();

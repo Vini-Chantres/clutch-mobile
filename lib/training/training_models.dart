@@ -145,15 +145,18 @@ class Exercise {
 }
 
 class ExerciseInput {
-  const ExerciseInput(this.name, this.muscleGroup, this.description, this.videoUrl, this.trackingType);
+  const ExerciseInput(this.name, this.muscleGroup, this.description, this.videoUrl, this.trackingType,
+      {this.bodyPart, this.equipment});
   final String name;
-  final String? muscleGroup, description, videoUrl, trackingType;
+  final String? muscleGroup, description, videoUrl, trackingType, bodyPart, equipment;
   Json toJson() => {
         'name': name,
         'muscleGroup': muscleGroup,
         'description': description,
         'videoUrl': videoUrl,
         'trackingType': trackingType,
+        'bodyPart': bodyPart,
+        'equipment': equipment,
       };
 }
 

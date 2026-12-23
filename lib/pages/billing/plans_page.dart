@@ -20,6 +20,7 @@ import '../../widgets/surfaces.dart';
 import '../profile/profile_widgets.dart' show SectionTitle;
 import '../system_pages.dart';
 import 'billing_widgets.dart';
+import 'clients_over_base.dart';
 
 /// O checkout vem da nossa API, mas é um endereço de fora: só https absoluto abre.
 String? safeCheckoutUrl(String? url) {
@@ -104,6 +105,20 @@ class _PlansPageState extends State<PlansPage> {
         _cycle = current.cycle;
         _method = current.method;
       }
+    });
+  }
+
+  /// Encerrou um acompanhamento: se já couber no Base, o acesso volta na hora.
+  Future<void> _clientsChanged() async {
+    final result = await _api.getSubscription();
+    if (!mounted) return;
+    setState(() {
+      if (!result.isSuccess) {
+        _error = result.error;
+        return;
+      }
+      _status = result.value;
+      if (_status!.hasAccess) _info = 'Pronto! Você está no plano ${_status!.planName}.';
     });
   }
 
@@ -417,7 +432,19 @@ class _PlansPageState extends State<PlansPage> {
                 kind: AlertKind.info,
               )
             : !status.hasAccess
-                ? const AlertBox('Escolha um plano para continuar usando o CLUTCH.', kind: AlertKind.info)
+                ? switch (status.clientsOverFreePlan) {
+                    final clients? => AlertBox.rich(
+                        TextSpan(children: [
+                          const TextSpan(text: 'Você atende '),
+                          TextSpan(text: '$clients', style: monoInherit),
+                          const TextSpan(
+                              text: ' alunos ou pacientes, mais do que o plano gratuito permite. '
+                                  'Escolha um plano para continuar com todos.'),
+                        ]),
+                        kind: AlertKind.info,
+                      ),
+                    _ => const AlertBox('Escolha um plano para continuar usando o CLUTCH.', kind: AlertKind.info),
+                  }
                 : null;
 
     return [
@@ -449,6 +476,10 @@ class _PlansPageState extends State<PlansPage> {
       const SizedBox(height: AppSpace.x2),
       for (final plan in plans) ...[
         _planCard(plan, status),
+        const SizedBox(height: AppSpace.x2),
+      ],
+      if (status.clientsOverFreePlan != null) ...[
+        ClientsOverBase(onChanged: _clientsChanged),
         const SizedBox(height: AppSpace.x2),
       ],
       if (status.trialAvailable && _method == 'card')

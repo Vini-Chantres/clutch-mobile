@@ -9,6 +9,7 @@ import '../../api/links_api.dart';
 import '../../app/format.dart';
 import '../../auth/auth_state.dart';
 import '../../billing/billing_models.dart';
+import '../../billing/store.dart';
 import '../../finance/finance_models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
@@ -58,7 +59,12 @@ class _MySubscriptionPageState extends State<MySubscriptionPage> {
   }
 
   Future<void> _reload() async {
-    final result = await _api.getSubscription();
+    var result = await _api.getSubscription();
+    // Renovou na loja e o aviso não chegou: confere antes de mostrar um período vencido.
+    if (result.value?.subscription case final current?
+        when current.isStore && (current.paidThrough?.isBefore(DateTime.now()) ?? false)) {
+      result = await _api.sync();
+    }
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -187,13 +193,18 @@ class _MySubscriptionPageState extends State<MySubscriptionPage> {
             if (current.status == 'canceled')
               Text('A renovação foi cancelada. Você continua com acesso até o fim do período pago.', style: muted)
             else if (current.method == 'pix')
-              Text('PIX não renova sozinho: perto do vencimento, pague o próximo período em Planos.', style: muted),
+              Text('PIX não renova sozinho: no fim do período, assine de novo para continuar.', style: muted),
             Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, crossAxisAlignment: WrapCrossAlignment.center, children: [
               if (!_isStudent) AppButton(label: 'Ver planos', onPressed: () => context.go('/planos')),
               if (current.method == 'card' && (current.status == 'active' || current.status == 'trialing'))
                 ChipButton(
                   onPressed: _busy ? null : _cancel,
                   child: Text(_busy ? 'Cancelando...' : 'Cancelar assinatura'),
+                ),
+              if (current.isStore)
+                ChipButton(
+                  onPressed: () => openExternal(manageStoreUrl(current.method)),
+                  child: Text(current.method == 'googleplay' ? 'Gerenciar no Google Play' : 'Gerenciar na App Store'),
                 ),
             ]),
           ]),

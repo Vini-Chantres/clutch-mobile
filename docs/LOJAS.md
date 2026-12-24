@@ -110,9 +110,56 @@ foram publicados (a migração não altera o APP):
 
 Sem esses arquivos os links continuam abrindo o site, como hoje.
 
-## Decisão pendente antes da loja
+## Compra dentro do app
 
-**Compra dentro do app.** Apple e, em vários casos, o Google exigem o sistema de compra da própria
-loja para assinatura digital vendida dentro do app. O app replica o checkout da AbacatePay do APP.
-Opções: manter (risco de reprovação), esconder a compra no app e vender só pelo site, ou integrar a
-compra da loja.
+O app vende a assinatura pela loja do aparelho (menu Assinatura); o site segue com a AbacatePay.
+As regras estão em `docs/payments.md` da API. A compra só aparece quando a API tem as chaves da loja
+**e** os produtos estão ativos nela.
+
+### Produtos (iguais nas duas lojas)
+
+| Plano | Id do produto (trocar o final por `semiannual` e `annual`) | Mensal | Semestral | Anual |
+|---|---|---:|---:|---:|
+| Treino com IA | `clutch.student_ai_training.monthly` | R$ 39,90 | R$ 225,04 | R$ 406,98 |
+| Dieta com IA | `clutch.student_ai_diet.monthly` | R$ 39,90 | R$ 225,04 | R$ 406,98 |
+| Treino e dieta com IA | `clutch.student_ai_complete.monthly` | R$ 65,90 | R$ 371,68 | R$ 672,18 |
+| Profissional | `clutch.professional_10.monthly` | R$ 49,90 | R$ 281,44 | R$ 508,98 |
+| Profissional ilimitado | `clutch.professional_unlimited.monthly` | R$ 79,90 | R$ 450,64 | R$ 814,98 |
+
+São os preços do site em 21/12/2026: confira em Admin → Planos antes de cadastrar. A App Store só
+aceita os preços da lista dela, então alguns centavos podem mudar. Venda só no Brasil: o app ignora
+produto que não esteja em reais.
+
+### Google Play
+
+1. Play Console → perfil para pagamentos (conta de comerciante) da empresa.
+2. Envie um `.aab` com este código ao teste interno: os produtos só podem ser criados depois disso.
+3. Monetizar → Assinaturas: crie os 15 produtos, cada um com **um** plano básico de renovação
+   automática no período certo (1 mês, 6 meses, 1 ano). Nos 6 profissionais, adicione uma oferta de
+   teste grátis de 7 dias para novos clientes.
+4. Google Cloud: ative a *Google Play Android Developer API*, crie uma conta de serviço e uma chave
+   JSON. No Play Console → Usuários e permissões, convide o e-mail dela com acesso a dados financeiros
+   e a gerenciar pedidos e assinaturas. `client_email` e `private_key` vão para a API.
+5. Avisos: crie um tópico no Pub/Sub, dê o papel de publicador a
+   `google-play-developer-notifications@system.gserviceaccount.com`, crie uma assinatura *push* para
+   `https://api.clutch.app.br/api/billing/webhooks/google-play?webhookSecret=<segredo>` e informe o
+   tópico em Monetizar → Configuração.
+6. Cadastre testadores de licença: eles compram sem pagar, com renovação acelerada.
+
+### App Store
+
+1. App Store Connect → Contratos: assine o de apps pagos e preencha banco e impostos.
+2. Crie dois grupos de assinaturas, **Aluno** e **Profissional**, com os produtos acima; dentro do
+   grupo, o plano maior fica no nível mais alto. Nos profissionais, oferta introdutória grátis de 7 dias.
+   Não ative o Compartilhamento Familiar.
+3. Usuários e acesso → Integrações → Compra no app: gere a chave `.p8`. Issuer ID, Key ID e o
+   conteúdo do arquivo vão para a API.
+4. Informações do app → App Store Server Notifications, **versão 2**, em produção e sandbox:
+   `https://api.clutch.app.br/api/billing/webhooks/app-store?webhookSecret=<segredo>`.
+5. No Xcode, adicione a capability *In-App Purchase*. A primeira assinatura vai para revisão junto com
+   uma versão do app.
+
+### Conferir antes de publicar
+
+Com um testador, em cada loja: comprar, subir de plano, cancelar, restaurar em outro aparelho e pedir
+estorno. A cada passo, conferir em Assinatura no app e no site.

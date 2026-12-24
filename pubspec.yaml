@@ -31,6 +31,8 @@ dependencies:
   # Health Connect / Apple Saúde. Fixo na 13.3.2: a 14 exige compileSdk 37, que o SDK desta
   # máquina e do runner ainda não tem. Subir junto com o SDK.
   health: 13.3.2
+  in_app_purchase: ^3.3.2
+  in_app_purchase_android: ^0.5.5
 
 dev_dependencies:
   flutter_test:

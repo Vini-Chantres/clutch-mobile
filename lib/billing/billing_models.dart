@@ -7,13 +7,16 @@ int? _intOrNull(Object? v) => (v as num?)?.toInt();
 List<T> _list<T>(Object? v, T Function(Map<String, dynamic>) f) => [for (final x in (v as List? ?? const [])) f(x as Map<String, dynamic>)];
 
 class BillingPlanPrice {
-  const BillingPlanPrice(this.cycle, this.months, this.discountPercent, this.totalPriceCents);
+  const BillingPlanPrice(this.cycle, this.months, this.discountPercent, this.totalPriceCents, [this.storeProductId]);
 
   factory BillingPlanPrice.fromJson(Map<String, dynamic> j) => BillingPlanPrice(j['cycle'] as String, (j['months'] as num).toInt(),
-      (j['discountPercent'] as num).toInt(), (j['totalPriceCents'] as num).toInt());
+      (j['discountPercent'] as num).toInt(), (j['totalPriceCents'] as num).toInt(), j['storeProductId'] as String?);
 
   final String cycle;
   final int months, discountPercent, totalPriceCents;
+
+  /// Id do produto no Google Play e na App Store; nulo no gratuito.
+  final String? storeProductId;
 }
 
 class BillingPlan {
@@ -50,6 +53,17 @@ class BillingPlan {
   final int? maxClients, maxWorkoutRoutines, maxDiets;
   final int trialDays;
   final List<BillingPlanPrice> prices;
+
+  /// O mesmo plano com o preço que a loja cobra no [cycle].
+  BillingPlan withPrice(String cycle, int cents) => BillingPlan(
+        code: code, name: name, description: description, isFree: isFree, maxClients: maxClients,
+        maxWorkoutRoutines: maxWorkoutRoutines, maxDiets: maxDiets, includesAiWorkout: includesAiWorkout,
+        includesAiDiet: includesAiDiet, trialDays: trialDays,
+        prices: [
+          for (final p in prices)
+            p.cycle == cycle ? BillingPlanPrice(p.cycle, p.months, p.discountPercent, cents, p.storeProductId) : p,
+        ],
+      );
 
   /// O preço do ciclo, ou o primeiro (`?? Plan.Prices[0]` do `BillingPlanCard`).
   BillingPlanPrice? priceFor(String cycle) {
@@ -99,22 +113,9 @@ class SubscriptionDetails {
   final String id, planCode, planName, cycle, method, status;
   final int amountCents;
   final DateTime? paidThrough, trialEndsAt, canceledAt;
-}
 
-/// Upgrade no PIX aguardando o PIX da diferença proporcional. O QR só vem na resposta do
-/// próprio upgrade; pedir o upgrade de novo gera outro.
-class PendingUpgrade {
-  const PendingUpgrade(this.planCode, this.planName, this.amountCents, this.pixExpiresAt,
-      {this.pixCode, this.pixQrCodeBase64});
-
-  factory PendingUpgrade.fromJson(Map<String, dynamic> j) => PendingUpgrade(j['planCode'] as String, j['planName'] as String,
-      (j['amountCents'] as num).toInt(), parseInstantOrNull(j['pixExpiresAt']),
-      pixCode: j['pixCode'] as String?, pixQrCodeBase64: j['pixQrCodeBase64'] as String?);
-
-  final String planCode, planName;
-  final int amountCents;
-  final DateTime? pixExpiresAt;
-  final String? pixCode, pixQrCodeBase64;
+  /// Comprada no app: quem cobra, troca e cancela é a loja.
+  bool get isStore => method == 'googleplay' || method == 'appstore';
 }
 
 /// Plano em vigor (gratuito para aluno sem assinatura) e o que está em andamento.
@@ -128,7 +129,7 @@ class SubscriptionStatus {
     this.pending,
     this.lifetime = false,
     this.grantEndsAt,
-    this.pendingUpgrade,
+    this.stores = const [],
   });
 
   factory SubscriptionStatus.fromJson(Map<String, dynamic> j) => SubscriptionStatus(
@@ -140,42 +141,16 @@ class SubscriptionStatus {
         pending: j['pending'] == null ? null : SubscriptionDetails.fromJson(j['pending'] as Map<String, dynamic>),
         lifetime: j['lifetime'] as bool? ?? false,
         grantEndsAt: parseInstantOrNull(j['grantEndsAt']),
-        pendingUpgrade: j['pendingUpgrade'] == null ? null : PendingUpgrade.fromJson(j['pendingUpgrade'] as Map<String, dynamic>),
+        stores: [for (final s in j['stores'] as List? ?? const []) s as String],
       );
 
   final String? planCode, planName;
   final bool hasAccess, trialAvailable, lifetime;
   final SubscriptionDetails? subscription, pending;
   final DateTime? grantEndsAt;
-  final PendingUpgrade? pendingUpgrade;
-}
 
-/// Cartão: abrir [checkoutUrl]. PIX: mostrar o QR e o copia e cola.
-class CheckoutResult {
-  const CheckoutResult({
-    required this.subscriptionId,
-    required this.method,
-    this.checkoutUrl,
-    this.pixCode,
-    this.pixQrCodeBase64,
-    this.pixExpiresAt,
-    this.withTrial = false,
-  });
-
-  factory CheckoutResult.fromJson(Map<String, dynamic> j) => CheckoutResult(
-        subscriptionId: j['subscriptionId'] as String,
-        method: j['method'] as String,
-        checkoutUrl: j['checkoutUrl'] as String?,
-        pixCode: j['pixCode'] as String?,
-        pixQrCodeBase64: j['pixQrCodeBase64'] as String?,
-        pixExpiresAt: parseInstantOrNull(j['pixExpiresAt']),
-        withTrial: j['withTrial'] as bool? ?? false,
-      );
-
-  final String subscriptionId, method;
-  final String? checkoutUrl, pixCode, pixQrCodeBase64;
-  final DateTime? pixExpiresAt;
-  final bool withTrial;
+  /// Lojas que a API consegue conferir; fora delas o app não vende.
+  final List<String> stores;
 }
 
 /// Plano liberado pelo admin: período gratuito até [endsAt]; sem fim, é um vitalício antigo.
@@ -344,6 +319,8 @@ abstract final class BillingText {
   static String method(String m) => switch (m) {
         'card' => 'Cartão de crédito',
         'pix' => 'PIX',
+        'googleplay' => 'Google Play',
+        'appstore' => 'App Store',
         _ => m,
       };
 

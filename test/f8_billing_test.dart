@@ -26,9 +26,8 @@ Map<String, Object?> _plan(String code, String name, int monthly, {bool free = f
       'maxWorkoutRoutines': null, 'maxDiets': null, 'includesAiWorkout': !free, 'includesAiDiet': false,
       'trialDays': trial,
       'prices': [
-        {'cycle': 'monthly', 'storeProductId': free ? null : 'clutch.$code.${'monthly'}', 'months': 1, 'discountPercent': 0, 'totalPriceCents': monthly},
-        {'cycle': 'semiannual', 'storeProductId': free ? null : 'clutch.$code.${'semiannual'}', 'months': 6, 'discountPercent': 10, 'totalPriceCents': monthly * 6 * 9 ~/ 10},
-        {'cycle': 'annual', 'storeProductId': free ? null : 'clutch.$code.${'annual'}', 'months': 12, 'discountPercent': 20, 'totalPriceCents': monthly * 12 * 8 ~/ 10},
+        {'cycle': 'monthly', 'storeProductId': free ? null : 'clutch.$code.monthly', 'months': 1, 'discountPercent': 0, 'totalPriceCents': monthly},
+        {'cycle': 'annual', 'storeProductId': free ? null : 'clutch.$code.annual', 'months': 12, 'discountPercent': 20, 'totalPriceCents': monthly * 12 * 8 ~/ 10},
       ],
     };
 
@@ -86,11 +85,31 @@ void main() {
 
     test('o que o plano inclui', () {
       final unlimited = BillingPlan.fromJson({'code': 'x', 'name': 'X', 'prices': []});
-      expect(BillingText.features(unlimited), ['Alunos e pacientes ilimitados']);
+      expect(BillingText.features(unlimited), [
+        'Alunos e pacientes ilimitados',
+        'Temporada: periodização com fases, carga e marcos',
+        'Endurance: corrida, bike e natação',
+      ]);
       final p = BillingPlan.fromJson(jsonDecode(jsonEncode(_plan('pro', 'Pro', 4990, clients: 30))) as Map<String, dynamic>);
-      expect(BillingText.features(p), ['Até 30 alunos ou pacientes', 'Treinos criados com IA']);
+      expect(BillingText.features(p), [
+        'Até 30 alunos ou pacientes',
+        'Temporada: periodização com fases, carga e marcos',
+        'Endurance: corrida, bike e natação',
+        'Treinos criados com IA',
+      ]);
+      final base = BillingPlan.fromJson({'code': 'b', 'name': 'Base', 'isFree': true, 'maxClients': 1, 'prices': []});
+      expect(BillingText.features(base), ['1 aluno ou paciente']);
     });
 
+  });
+
+  test('preço da loja diferente do site tira o preço riscado', () {
+    const plan = BillingPlan(code: 'c', name: 'Completo', prices: [
+      BillingPlanPrice('monthly', 1, 0, 5990, storeProductId: 'clutch.c.monthly', compareAtCents: 7980),
+    ]);
+    expect(plan.withPrice('monthly', 5990).prices.single.compareAtCents, 7980);
+    final other = plan.withPrice('monthly', 6490).prices.single;
+    expect((other.totalPriceCents, other.compareAtCents, other.storeProductId), (6490, null, 'clutch.c.monthly'));
   });
 
   group('telas em 390 px', () {
@@ -171,6 +190,61 @@ void main() {
       expect(jsonDecode(post.body), {'store': 'googleplay', 'purchaseId': 'token-1'});
       expect(store.finished, hasLength(1));
       expect(find.text('ROTA assinatura'), findsOneWidget);
+    });
+
+    testWidgets('com alunos demais para o Base, encerrar um devolve o acesso', (tester) async {
+      var ended = false;
+      Map<String, Object?> link(String id, String name) =>
+          {'id': id, 'status': 'accepted', 'trainerId': '1', 'studentId': 's$id', 'studentName': name};
+      final calls = await pump(
+        tester,
+        const PlansPage(),
+        (r) => switch (r.url.path) {
+          '/api/billing/plans' => ok(plans),
+          '/api/billing/subscription' => ok(ended
+              ? {..._status(plan: 'free'), 'planName': 'Base'}
+              : {..._status(access: false), 'clientsOverFreePlan': 2}),
+          '/api/trainer-student-links' => ok([link('a', 'Bia'), if (!ended) link('b', 'Caio')]),
+          '/api/trainer-student-links/b/end' => () {
+              ended = true;
+              return ok(link('b', 'Caio'));
+            }(),
+          _ => http.Response('', 404),
+        },
+      );
+      expect(find.textContaining('mais do que o plano gratuito permite'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Caio'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Encerrar').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Encerrar').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Encerrar').last); // confirma
+      await tester.pumpAndSettle();
+      expect(calls.where((r) => r.url.path.endsWith('/b/end')), hasLength(1));
+      expect(find.text('Voltar ao plano gratuito'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('plano completo mostra o preço riscado e a economia só no mensal', (tester) async {
+      final complete = {
+        ..._plan('student-ai-complete', 'Completo', 5990),
+        'prices': [
+          {'cycle': 'monthly', 'months': 1, 'discountPercent': 0, 'totalPriceCents': 5990, 'compareAtCents': 7980},
+          {'cycle': 'annual', 'months': 12, 'discountPercent': 40, 'totalPriceCents': 42990},
+        ],
+      };
+      await pump(tester, const PlansPage(), (r) => switch (r.url.path) {
+            '/api/billing/plans' => ok([complete]),
+            '/api/billing/subscription' => ok(_status(plan: 'student-free', trial: false)),
+            _ => http.Response('', 404),
+          }, role: 'student');
+      expect(find.textContaining('79,80'), findsOneWidget);
+      expect(find.textContaining('19,90'), findsOneWidget);
+      expect(find.text('Semestral'), findsNothing);
+      await tester.tap(find.text('Anual'));
+      await tester.pump();
+      expect(find.textContaining('79,80'), findsNothing);
+      expect(find.textContaining('35,83'), findsOneWidget);
     });
 
     testWidgets('API recusou: mostra o erro e não dá a compra por entregue', (tester) async {

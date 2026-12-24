@@ -118,15 +118,15 @@ As regras estão em `docs/payments.md` da API. A compra só aparece quando a API
 
 ### Produtos (iguais nas duas lojas)
 
-| Plano | Id do produto (trocar o final por `semiannual` e `annual`) | Mensal | Semestral | Anual |
-|---|---|---:|---:|---:|
-| Treino com IA | `clutch.student_ai_training.monthly` | R$ 39,90 | R$ 225,04 | R$ 406,98 |
-| Dieta com IA | `clutch.student_ai_diet.monthly` | R$ 39,90 | R$ 225,04 | R$ 406,98 |
-| Treino e dieta com IA | `clutch.student_ai_complete.monthly` | R$ 65,90 | R$ 371,68 | R$ 672,18 |
-| Profissional | `clutch.professional_10.monthly` | R$ 49,90 | R$ 281,44 | R$ 508,98 |
-| Profissional ilimitado | `clutch.professional_unlimited.monthly` | R$ 79,90 | R$ 450,64 | R$ 814,98 |
+| Plano | Id do produto (trocar o final por `annual` no anual) | Mensal | Anual |
+|---|---|---:|---:|
+| Treino | `clutch.student_ai_training.monthly` | R$ 39,90 | R$ 289,90 |
+| Dieta | `clutch.student_ai_diet.monthly` | R$ 39,90 | R$ 289,90 |
+| Completo | `clutch.student_ai_complete.monthly` | R$ 59,90 | R$ 429,90 |
+| Temporada | `clutch.professional_30.monthly` | R$ 79,90 | R$ 799,00 |
+| Pódio | `clutch.professional_unlimited.monthly` | R$ 99,90 | R$ 999,00 |
 
-São os preços do site em 21/12/2026: confira em Admin → Planos antes de cadastrar. A App Store só
+São os preços do site em 23/12/2026: confira em Admin → Planos antes de cadastrar. A App Store só
 aceita os preços da lista dela, então alguns centavos podem mudar. Venda só no Brasil: o app ignora
 produto que não esteja em reais.
 
@@ -134,8 +134,8 @@ produto que não esteja em reais.
 
 1. Play Console → perfil para pagamentos (conta de comerciante) da empresa.
 2. Envie um `.aab` com este código ao teste interno: os produtos só podem ser criados depois disso.
-3. Monetizar → Assinaturas: crie os 15 produtos, cada um com **um** plano básico de renovação
-   automática no período certo (1 mês, 6 meses, 1 ano). Nos 6 profissionais, adicione uma oferta de
+3. Monetizar → Assinaturas: crie os 10 produtos, cada um com **um** plano básico de renovação
+   automática no período certo (1 mês ou 1 ano). Nos 4 profissionais, adicione uma oferta de
    teste grátis de 7 dias para novos clientes.
 4. Google Cloud: ative a *Google Play Android Developer API*, crie uma conta de serviço e uma chave
    JSON. No Play Console → Usuários e permissões, convide o e-mail dela com acesso a dados financeiros

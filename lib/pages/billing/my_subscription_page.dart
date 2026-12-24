@@ -215,7 +215,7 @@ class _MySubscriptionPageState extends State<MySubscriptionPage> {
             iconName: 'clipboard-check',
             title: status.planName != null ? 'Plano ${status.planName}' : 'Nenhuma assinatura',
             description: status.hasAccess
-                ? 'Você usa o plano gratuito. Assine para liberar os recursos com IA.'
+                ? 'Você atende 1 aluno ou paciente de graça. Assine para atender mais e usar Temporada e Endurance.'
                 : 'Escolha um plano para continuar usando o CLUTCH.',
             action: AppButton(label: 'Ver planos', onPressed: () => context.go('/planos')),
           ),

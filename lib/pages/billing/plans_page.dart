@@ -15,6 +15,7 @@ import '../../widgets/feedback.dart';
 import '../../widgets/surfaces.dart';
 import '../system_pages.dart';
 import 'billing_widgets.dart';
+import 'clients_over_base.dart';
 
 /// `/planos`. Diferente do site, que cobra pela AbacatePay, aqui a compra é a da loja do
 /// aparelho: Apple e Google exigem o sistema delas para assinatura vendida dentro do app.
@@ -39,7 +40,7 @@ class _PlansPageState extends State<PlansPage> {
   SubscriptionStatus? _status;
   Map<String, StoreOffer> _offers = const {};
   String _cycle = 'monthly';
-  String? _selectedPlan, _error;
+  String? _selectedPlan, _error, _info;
   bool _loading = true;
 
   /// Nada do que uma compra anterior deixou aparece ao abrir a tela.
@@ -112,6 +113,20 @@ class _PlansPageState extends State<PlansPage> {
     });
   }
 
+  /// Encerrou um acompanhamento: se já couber no Base, o acesso volta na hora.
+  Future<void> _clientsChanged() async {
+    final result = await _api.getSubscription();
+    if (!mounted) return;
+    setState(() {
+      if (!result.isSuccess) {
+        _error = result.error;
+        return;
+      }
+      _status = result.value;
+      if (_status!.hasAccess) _info = 'Pronto! Você está no plano ${_status!.planName}.';
+    });
+  }
+
   Future<void> _buy(BillingPlan plan, StoreOffer offer, {bool upgrade = false}) async {
     if (upgrade &&
         !await askConfirmation(context,
@@ -129,7 +144,7 @@ class _PlansPageState extends State<PlansPage> {
   @override
   Widget build(BuildContext context) {
     final error = _error ?? (_touched ? _purchases.error : null);
-    final info = _touched ? _purchases.info : null;
+    final info = _info ?? (_touched ? _purchases.info : null);
     final children = <Widget>[
       if (!widget.embedded) ...[const PageTitle('Planos'), const SizedBox(height: AppSpace.x2)],
       if (error != null) ...[AlertBox(error), const SizedBox(height: AppSpace.x2)],
@@ -181,7 +196,19 @@ class _PlansPageState extends State<PlansPage> {
                 kind: AlertKind.info,
               )
             : !status.hasAccess
-                ? const AlertBox('Escolha um plano para continuar usando o CLUTCH.', kind: AlertKind.info)
+                ? switch (status.clientsOverFreePlan) {
+                    final clients? => AlertBox.rich(
+                        TextSpan(children: [
+                          const TextSpan(text: 'Você atende '),
+                          TextSpan(text: '$clients', style: monoInherit),
+                          const TextSpan(
+                              text: ' alunos ou pacientes, mais do que o plano gratuito permite. '
+                                  'Escolha um plano para continuar com todos.'),
+                        ]),
+                        kind: AlertKind.info,
+                      ),
+                    _ => const AlertBox('Escolha um plano para continuar usando o CLUTCH.', kind: AlertKind.info),
+                  }
                 : null;
 
     final selling = _offers.isNotEmpty && !status.lifetime;
@@ -207,6 +234,10 @@ class _PlansPageState extends State<PlansPage> {
       const SizedBox(height: AppSpace.x2),
       for (final plan in plans) ...[
         _planCard(plan, status),
+        const SizedBox(height: AppSpace.x2),
+      ],
+      if (status.clientsOverFreePlan != null) ...[
+        ClientsOverBase(onChanged: _clientsChanged),
         const SizedBox(height: AppSpace.x2),
       ],
       if (selling && status.trialAvailable && current == null) ...[

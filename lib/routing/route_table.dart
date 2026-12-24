@@ -52,6 +52,7 @@ const List<AppPage> kPages = [
   AppPage('Entrando', ['/auth/external-callback'], anonymous: true, layout: PageLayout.auth, phase: 1),
   AppPage('Termos de Uso', ['/termos'], anonymous: true, layout: PageLayout.legal, phase: 1),
   AppPage('Privacidade', ['/privacidade'], anonymous: true, layout: PageLayout.legal, phase: 1),
+  AppPage('Excluir conta', ['/excluir-conta'], anonymous: true, layout: PageLayout.legal, phase: 1),
 
   // F2 — início, perfil, vínculos, notícias
   AppPage('Início', ['/inicio'], phase: 2),

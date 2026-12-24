@@ -65,8 +65,8 @@ Future<void> _pumpApp(WidgetTester tester, MemorySessionStore store, MockClient 
 
 void main() {
   group('tabela de rotas', () {
-    test('tem as 71 páginas do Shared, sem caminho repetido', () {
-      expect(kPages, hasLength(71));
+    test('tem as 72 páginas do Shared, sem caminho repetido', () {
+      expect(kPages, hasLength(72));
       final paths = [for (final p in kPages) ...p.paths];
       expect(paths.toSet(), hasLength(paths.length));
       expect(paths.every((p) => p.startsWith('/')), isTrue);
@@ -94,6 +94,7 @@ void main() {
 
     test('anônima e logado passam; raiz abre o início', () async {
       expect(guard(_anon(), location: '/termos', pattern: '/termos'), isNull);
+      expect(guard(_anon(), location: '/excluir-conta', pattern: '/excluir-conta'), isNull);
       expect(guard(await _loggedAs(Roles.student), location: '/inicio', pattern: '/inicio'), isNull);
       expect(guard(_anon(), location: '/', pattern: '/'), '/inicio');
       // Relógios saíram do Endurance para Configurações; a volta do OAuth antiga segue valendo.

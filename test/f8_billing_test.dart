@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:clutch/api/api_client.dart';
 import 'package:clutch/auth/auth_api.dart';
 import 'package:clutch/auth/auth_state.dart';
 import 'package:clutch/auth/session_store.dart';
+import 'package:clutch/api/billing_api.dart';
 import 'package:clutch/billing/billing_models.dart';
+import 'package:clutch/billing/store.dart';
 import 'package:clutch/pages/billing/checkout_return_page.dart';
 import 'package:clutch/pages/billing/my_subscription_page.dart';
 import 'package:clutch/pages/billing/plans_page.dart';
@@ -13,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,9 +26,8 @@ Map<String, Object?> _plan(String code, String name, int monthly, {bool free = f
       'maxWorkoutRoutines': null, 'maxDiets': null, 'includesAiWorkout': !free, 'includesAiDiet': false,
       'trialDays': trial,
       'prices': [
-        {'cycle': 'monthly', 'months': 1, 'discountPercent': 0, 'totalPriceCents': monthly},
-        {'cycle': 'semiannual', 'months': 6, 'discountPercent': 10, 'totalPriceCents': monthly * 6 * 9 ~/ 10},
-        {'cycle': 'annual', 'months': 12, 'discountPercent': 20, 'totalPriceCents': monthly * 12 * 8 ~/ 10},
+        {'cycle': 'monthly', 'storeProductId': free ? null : 'clutch.$code.monthly', 'months': 1, 'discountPercent': 0, 'totalPriceCents': monthly},
+        {'cycle': 'annual', 'storeProductId': free ? null : 'clutch.$code.annual', 'months': 12, 'discountPercent': 20, 'totalPriceCents': monthly * 12 * 8 ~/ 10},
       ],
     };
 
@@ -34,10 +37,43 @@ Map<String, Object?> _sub(String id, {String status = 'active', String method = 
       'trialEndsAt': status == 'trialing' ? '2026-12-20T12:00:00Z' : null, 'canceledAt': null,
     };
 
-Map<String, Object?> _status({Object? sub, Object? pending, bool access = true, bool trial = true, String? plan, Object? upgrade}) => {
+Map<String, Object?> _status({Object? sub, Object? pending, bool access = true, bool trial = true, String? plan, List<String> stores = const ['googleplay']}) => {
       'planCode': plan ?? (sub as Map?)?['planCode'], 'planName': null, 'hasAccess': access, 'trialAvailable': trial,
-      'subscription': sub, 'pending': pending, 'lifetime': false, 'grantEndsAt': null, 'pendingUpgrade': upgrade,
+      'subscription': sub, 'pending': pending, 'lifetime': false, 'grantEndsAt': null, 'stores': stores,
     };
+
+/// Loja de mentira: vende o "pro" mensal com teste e o "max", e deixa o teste mandar os eventos.
+class _FakeStore implements Store {
+  final events = StreamController<List<PurchaseDetails>>.broadcast();
+  final bought = <(String, String, bool)>[];
+  final finished = <PurchaseDetails>[];
+
+  @override
+  String get id => 'googleplay';
+  @override
+  Stream<List<PurchaseDetails>> get purchases => events.stream;
+  @override
+  Future<Map<String, StoreOffer>> offers(Set<String> productIds, {required bool trial}) async => {
+        if (productIds.contains('clutch.pro.monthly'))
+          'clutch.pro.monthly': StoreOffer('clutch.pro.monthly', 5490, trial: trial),
+        if (productIds.contains('clutch.max.monthly')) 'clutch.max.monthly': const StoreOffer('clutch.max.monthly', 9990),
+      };
+  @override
+  Future<void> buy(StoreOffer offer, {required String userId, required bool upgrade}) async =>
+      bought.add((offer.productId, userId, upgrade));
+  @override
+  Future<void> restore() async {}
+  @override
+  Future<void> finish(PurchaseDetails purchase) async => finished.add(purchase);
+}
+
+PurchaseDetails _purchase(PurchaseStatus status) => PurchaseDetails(
+      productID: 'clutch.pro.monthly',
+      verificationData: PurchaseVerificationData(
+          localVerificationData: '', serverVerificationData: 'token-1', source: 'google_play'),
+      transactionDate: null,
+      status: status,
+    )..pendingCompletePurchase = status == PurchaseStatus.purchased;
 
 void main() {
   group('BillingText e checkout', () {
@@ -49,19 +85,31 @@ void main() {
 
     test('o que o plano inclui', () {
       final unlimited = BillingPlan.fromJson({'code': 'x', 'name': 'X', 'prices': []});
-      expect(BillingText.features(unlimited), ['Alunos e pacientes ilimitados']);
+      expect(BillingText.features(unlimited), [
+        'Alunos e pacientes ilimitados',
+        'Temporada: periodização com fases, carga e marcos',
+        'Endurance: corrida, bike e natação',
+      ]);
       final p = BillingPlan.fromJson(jsonDecode(jsonEncode(_plan('pro', 'Pro', 4990, clients: 30))) as Map<String, dynamic>);
-      expect(BillingText.features(p), ['Até 30 alunos ou pacientes', 'Treinos criados com IA']);
+      expect(BillingText.features(p), [
+        'Até 30 alunos ou pacientes',
+        'Temporada: periodização com fases, carga e marcos',
+        'Endurance: corrida, bike e natação',
+        'Treinos criados com IA',
+      ]);
+      final base = BillingPlan.fromJson({'code': 'b', 'name': 'Base', 'isFree': true, 'maxClients': 1, 'prices': []});
+      expect(BillingText.features(base), ['1 aluno ou paciente']);
     });
 
-    test('checkout só abre https; QR aceita data URL', () {
-      expect(safeCheckoutUrl('https://pay.abacatepay.com/x'), 'https://pay.abacatepay.com/x');
-      for (final bad in [null, 'http://pay.x.com', 'javascript:alert(1)', 'https://u:p@x.com']) {
-        expect(safeCheckoutUrl(bad), isNull, reason: '$bad');
-      }
-      expect(decodePixQr('data:image/png;base64,${base64Encode([1, 2, 3])}'), [1, 2, 3]);
-      expect(decodePixQr('não é base64'), isNull);
-    });
+  });
+
+  test('preço da loja diferente do site tira o preço riscado', () {
+    const plan = BillingPlan(code: 'c', name: 'Completo', prices: [
+      BillingPlanPrice('monthly', 1, 0, 5990, storeProductId: 'clutch.c.monthly', compareAtCents: 7980),
+    ]);
+    expect(plan.withPrice('monthly', 5990).prices.single.compareAtCents, 7980);
+    final other = plan.withPrice('monthly', 6490).prices.single;
+    expect((other.totalPriceCents, other.compareAtCents, other.storeProductId), (6490, null, 'clutch.c.monthly'));
   });
 
   group('telas em 390 px', () {
@@ -69,7 +117,7 @@ void main() {
         http.Response.bytes(utf8.encode(jsonEncode({'data': data})), 200, headers: {'content-type': 'application/json'});
 
     Future<List<http.Request>> pump(WidgetTester tester, Widget page, http.Response Function(http.Request) handler,
-        {String role = 'personal'}) async {
+        {String role = 'personal', Store? shop}) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -89,7 +137,9 @@ void main() {
           baseUrl: base, auth: auth, authApi: AuthApi(base, mock), language: ExerciseLanguage(prefs),
           billing: BillingGate(), client: mock);
       await tester.pumpWidget(MultiProvider(
-        providers: [ChangeNotifierProvider.value(value: auth), Provider.value(value: api)],
+        providers: [ChangeNotifierProvider.value(value: auth), Provider.value(value: api),
+          ChangeNotifierProvider(lazy: false, create: (_) => StorePurchases(BillingApi(api), shop)),
+        ],
         child: MaterialApp.router(
           theme: buildTheme(Brightness.dark),
           routerConfig: GoRouter(routes: [
@@ -107,102 +157,171 @@ void main() {
 
     final plans = [_plan('free', 'Grátis', 0, free: true), _plan('pro', 'Pro', 4990, trial: 7), _plan('max', 'Max', 9990)];
 
-    testWidgets('profissional sem plano começa o teste grátis no cartão e vai ao retorno', (tester) async {
-      Uri? opened;
+    Future<void> tapVisible(WidgetTester tester, String text) async {
+      final target = find.text(text).first;
+      await tester.scrollUntilVisible(target, 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('compra na loja: a API confirma, a compra é finalizada e abre a assinatura', (tester) async {
+      final store = _FakeStore();
       final calls = await pump(
         tester,
-        PlansPage(openCheckout: (u) async {
-          opened = u;
-          return true;
-        }),
+        const PlansPage(),
         (r) => switch (r.url.path) {
           '/api/billing/plans' => ok(plans),
           '/api/billing/subscription' => ok(_status(access: false, plan: null)),
-          '/api/billing/checkout' => ok({
-              'subscriptionId': 's1', 'method': 'card', 'checkoutUrl': 'https://pay.abacatepay.com/c/1',
-              'pixCode': null, 'pixQrCodeBase64': null, 'pixExpiresAt': null, 'withTrial': true,
-            }),
+          '/api/billing/store/purchases' => ok(_status(sub: _sub('s1', method: 'googleplay', status: 'trialing'))),
+          _ => http.Response('', 404),
+        },
+        shop: store,
+      );
+      // Preço da loja, não o do site.
+      expect(find.textContaining('54,90', findRichText: true), findsWidgets);
+      await tapVisible(tester, 'Começar teste grátis');
+      expect(store.bought, [('clutch.pro.monthly', '1', false)]);
+
+      store.events.add([_purchase(PurchaseStatus.purchased)]);
+      await tester.pumpAndSettle();
+      final post = calls.singleWhere((r) => r.url.path == '/api/billing/store/purchases');
+      expect(jsonDecode(post.body), {'store': 'googleplay', 'purchaseId': 'token-1'});
+      expect(store.finished, hasLength(1));
+      expect(find.text('ROTA assinatura'), findsOneWidget);
+    });
+
+    testWidgets('com alunos demais para o Base, encerrar um devolve o acesso', (tester) async {
+      var ended = false;
+      Map<String, Object?> link(String id, String name) =>
+          {'id': id, 'status': 'accepted', 'trainerId': '1', 'studentId': 's$id', 'studentName': name};
+      final calls = await pump(
+        tester,
+        const PlansPage(),
+        (r) => switch (r.url.path) {
+          '/api/billing/plans' => ok(plans),
+          '/api/billing/subscription' => ok(ended
+              ? {..._status(plan: 'free'), 'planName': 'Base'}
+              : {..._status(access: false), 'clientsOverFreePlan': 2}),
+          '/api/trainer-student-links' => ok([link('a', 'Bia'), if (!ended) link('b', 'Caio')]),
+          '/api/trainer-student-links/b/end' => () {
+              ended = true;
+              return ok(link('b', 'Caio'));
+            }(),
           _ => http.Response('', 404),
         },
       );
-      expect(find.text('Escolha um plano para continuar usando o CLUTCH.'), findsOneWidget);
+      expect(find.textContaining('mais do que o plano gratuito permite'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Caio'), 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Encerrar').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Encerrar').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Encerrar').last); // confirma
+      await tester.pumpAndSettle();
+      expect(calls.where((r) => r.url.path.endsWith('/b/end')), hasLength(1));
+      expect(find.text('Voltar ao plano gratuito'), findsNothing);
       expect(tester.takeException(), isNull);
-      final start = find.text('Começar teste grátis');
-      await tester.scrollUntilVisible(start, 200, scrollable: find.byType(Scrollable).first);
-      await tester.ensureVisible(start);
-      await tester.pumpAndSettle();
-      await tester.tap(start);
-      await tester.pumpAndSettle();
-      final post = calls.singleWhere((r) => r.url.path == '/api/billing/checkout');
-      expect(jsonDecode(post.body), {'planCode': 'pro', 'cycle': 'monthly', 'method': 'card'});
-      expect(opened.toString(), 'https://pay.abacatepay.com/c/1');
-      expect(find.text('ROTA retorno'), findsOneWidget);
     });
 
-    testWidgets('PIX mostra o código e "Já paguei" leva à assinatura quando cai', (tester) async {
-      var paid = false;
+    testWidgets('plano completo mostra o preço riscado e a economia só no mensal', (tester) async {
+      final complete = {
+        ..._plan('student-ai-complete', 'Completo', 5990),
+        'prices': [
+          {'cycle': 'monthly', 'months': 1, 'discountPercent': 0, 'totalPriceCents': 5990, 'compareAtCents': 7980},
+          {'cycle': 'annual', 'months': 12, 'discountPercent': 40, 'totalPriceCents': 42990},
+        ],
+      };
+      await pump(tester, const PlansPage(), (r) => switch (r.url.path) {
+            '/api/billing/plans' => ok([complete]),
+            '/api/billing/subscription' => ok(_status(plan: 'student-free', trial: false)),
+            _ => http.Response('', 404),
+          }, role: 'student');
+      expect(find.textContaining('79,80'), findsOneWidget);
+      expect(find.textContaining('19,90'), findsOneWidget);
+      expect(find.text('Semestral'), findsNothing);
+      await tester.tap(find.text('Anual'));
+      await tester.pump();
+      expect(find.textContaining('79,80'), findsNothing);
+      expect(find.textContaining('35,83'), findsOneWidget);
+    });
+
+    testWidgets('API recusou: mostra o erro e não dá a compra por entregue', (tester) async {
+      final store = _FakeStore();
       await pump(
         tester,
         const PlansPage(),
         (r) => switch (r.url.path) {
           '/api/billing/plans' => ok(plans),
           '/api/billing/subscription' => ok(_status(access: false, plan: null)),
-          '/api/billing/checkout' => ok({
-              'subscriptionId': 's2', 'method': 'pix', 'checkoutUrl': null, 'pixCode': '000201PIXCOPIAECOLA',
-              'pixQrCodeBase64': 'data:image/png;base64,${base64Encode([1])}',
-              'pixExpiresAt': '2026-12-08T15:30:00Z', 'withTrial': false,
-            }),
-          '/api/billing/subscription/sync' =>
-            ok(paid ? _status(sub: _sub('s2', method: 'pix')) : _status(pending: _sub('s2', status: 'pending', method: 'pix'))),
+          '/api/billing/store/purchases' => http.Response(jsonEncode({'error': 'Compra de outra conta.'}), 400),
           _ => http.Response('', 404),
         },
+        shop: store,
       );
-      await tester.tap(find.text('PIX'));
-      await tester.pump();
-      final subscribe = find.text('Assinar').first;
-      await tester.scrollUntilVisible(subscribe, 200, scrollable: find.byType(Scrollable).first);
-      await tester.ensureVisible(subscribe);
+      store.events.add([_purchase(PurchaseStatus.purchased)]);
       await tester.pumpAndSettle();
-      await tester.tap(subscribe);
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('Pague com PIX'), findsOneWidget);
-      expect(find.text('000201PIXCOPIAECOLA'), findsOneWidget);
-      // ainda não pagou
-      await tester.tap(find.text('Já paguei'));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(find.textContaining('Ainda não recebemos o pagamento'), findsOneWidget);
-      paid = true;
-      await tester.tap(find.text('Já paguei'));
+      expect(find.text('Compra de outra conta.'), findsOneWidget);
+      expect(store.finished, isEmpty);
+      store.events.add([_purchase(PurchaseStatus.pending)]);
       await tester.pumpAndSettle();
-      expect(find.text('ROTA assinatura'), findsOneWidget);
+      expect(find.textContaining('pagamento está pendente'), findsOneWidget);
     });
 
-    testWidgets('com assinatura no cartão, sobe de plano depois de confirmar', (tester) async {
-      final calls = await pump(
+    testWidgets('assinatura da loja sobe de plano por ela; a do site não oferece compra', (tester) async {
+      for (final (method, buttons) in [('googleplay', 1), ('card', 0), ('pix', 0)]) {
+        final store = _FakeStore();
+        await tester.pumpWidget(const SizedBox());
+        await pump(
+          tester,
+          const PlansPage(),
+          (r) => switch (r.url.path) {
+            '/api/billing/plans' => ok(plans),
+            '/api/billing/subscription' => ok(_status(sub: _sub('s1', method: method))),
+            _ => http.Response('', 404),
+          },
+          shop: store,
+        );
+        await tester.scrollUntilVisible(find.text('Restaurar compras'), 200, scrollable: find.byType(Scrollable).first);
+        expect(find.text('Subir para este plano', skipOffstage: false), findsNWidgets(buttons), reason: method);
+        expect(find.text('Assinar', skipOffstage: false), findsNothing);
+        if (buttons == 0) continue;
+        await tester.scrollUntilVisible(find.text('Subir para este plano'), -200, scrollable: find.byType(Scrollable).first);
+        await tapVisible(tester, 'Subir para este plano');
+        await tester.tap(find.text('Continuar'));
+        await tester.pumpAndSettle();
+        expect(store.bought, [('clutch.max.monthly', '1', true)]);
+      }
+    });
+
+    testWidgets('loja desligada na API: mostra os planos, sem vender', (tester) async {
+      await pump(
         tester,
         const PlansPage(),
         (r) => switch (r.url.path) {
           '/api/billing/plans' => ok(plans),
-          '/api/billing/subscription' => ok(_status(sub: _sub('s1'))),
-          '/api/billing/subscription/upgrade' => ok(_status(sub: _sub('s1', plan: 'max', amount: 9990))),
+          '/api/billing/subscription' => ok(_status(access: false, plan: null, stores: const [])),
           _ => http.Response('', 404),
         },
+        shop: _FakeStore(),
       );
-      expect(find.text('Plano atual'), findsOneWidget);
-      expect(find.text('Assinar'), findsNothing);
-      final up = find.text('Subir para este plano');
-      await tester.scrollUntilVisible(up, 200, scrollable: find.byType(Scrollable).first);
-      await tester.ensureVisible(up);
-      await tester.pumpAndSettle();
-      await tester.tap(up);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('sem cobrança extra'), findsOneWidget);
-      await tester.tap(find.text('Subir de plano').last);
-      await tester.pumpAndSettle();
-      expect(jsonDecode(calls.singleWhere((r) => r.url.path.endsWith('/upgrade')).body), {'planCode': 'max'});
-      final done = find.text('Pronto! Você agora está no plano Max.');
-      await tester.scrollUntilVisible(done, -200, scrollable: find.byType(Scrollable).first);
-      expect(done, findsOneWidget);
+      expect(find.text('A compra pelo app não está disponível agora.'), findsOneWidget);
+      expect(find.text('Assinar', skipOffstage: false), findsNothing);
+      expect(find.text('Começar teste grátis', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('assinatura da loja é gerenciada nela', (tester) async {
+      await pump(
+        tester,
+        const MySubscriptionPage(),
+        (r) => r.url.path == '/api/billing/subscription'
+            ? ok(_status(sub: _sub('s1', method: 'googleplay')))
+            : http.Response('', 404),
+      );
+      expect(find.text('Gerenciar no Google Play'), findsOneWidget);
+      expect(find.text('Cancelar assinatura'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('minha assinatura: cancelar mantém o acesso até o fim do período', (tester) async {

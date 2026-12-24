@@ -23,7 +23,7 @@ const _audiences = [('professional', 'Personal e nutricionista'), ('student', 'A
 /// O que o plano inclui, como no card do admin (difere do público: mostra o "ilimitado" do aluno).
 List<String> adminPlanFeatures(AdminBillingPlan p) => [
       if (p.audience == 'professional')
-        p.maxClients == null ? 'Alunos e pacientes ilimitados' : 'Até ${p.maxClients} alunos ou pacientes'
+        p.maxClients == null ? 'Alunos e pacientes ilimitados' : BillingText.clients(p.maxClients!)
       else ...[
         p.maxWorkoutRoutines == null ? 'Rotinas de treino ilimitadas' : 'Até ${p.maxWorkoutRoutines} rotinas de treino',
         p.maxDiets == null ? 'Dietas ilimitadas' : 'Até ${p.maxDiets} dietas',
@@ -194,6 +194,7 @@ class _PlanFormState extends State<_PlanForm> {
   late final BillingPlanForm _form =
       widget.editing == null ? BillingPlanForm() : BillingPlanForm.from(widget.editing!);
   late final _price = TextEditingController(text: _reais(_form.monthlyPriceCents));
+  late final _annual = TextEditingController(text: _reais(_form.annualPriceCents));
   late final _trial = TextEditingController(text: '${_form.trialDays}');
   late final _code = TextEditingController(text: _form.code);
   late final _name = TextEditingController(text: _form.name);
@@ -212,7 +213,7 @@ class _PlanFormState extends State<_PlanForm> {
 
   @override
   void dispose() {
-    for (final c in [_price, _trial, _code, _name, _description, _clients, _routines, _diets]) {
+    for (final c in [_price, _annual, _trial, _code, _name, _description, _clients, _routines, _diets]) {
       c.dispose();
     }
     super.dispose();
@@ -221,8 +222,8 @@ class _PlanFormState extends State<_PlanForm> {
   void _setPrice(String raw) {
     _form.monthlyPriceCents = reaisToCents(parseDecimal(raw) ?? 0);
     if (_form.monthlyPriceCents == 0) {
-      _form.trialDays = 0;
-      _trial.text = '0';
+      _form.trialDays = _form.annualPriceCents = 0;
+      _trial.text = _annual.text = '0';
     }
     setState(() {});
   }
@@ -236,7 +237,7 @@ class _PlanFormState extends State<_PlanForm> {
     } else {
       form.maxClients = null;
     }
-    if (form.monthlyPriceCents == 0) form.trialDays = 0;
+    if (form.monthlyPriceCents == 0) form.trialDays = form.annualPriceCents = 0;
     setState(() {
       _saving = true;
       _error = null;
@@ -316,13 +317,26 @@ class _PlanFormState extends State<_PlanForm> {
           const SizedBox(height: 4),
           Text.rich(
             TextSpan(children: [
-              const TextSpan(text: 'Semestral com '),
-              const TextSpan(text: '6%', style: monoInherit),
-              const TextSpan(text: ' e anual com '),
-              const TextSpan(text: '15%', style: monoInherit),
-              const TextSpan(text: ' de desconto. '),
               const TextSpan(text: '0', style: monoInherit),
               const TextSpan(text: ' = gratuito.'),
+            ]),
+            style: muted,
+          ),
+        ]),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          AppTextField(
+            label: 'Preço anual (R\$)',
+            decimal: true,
+            controller: _annual,
+            enabled: enabled && !free,
+            onChanged: (v) => _form.annualPriceCents = reaisToCents(parseDecimal(v) ?? 0),
+          ),
+          const SizedBox(height: 4),
+          Text.rich(
+            TextSpan(children: [
+              const TextSpan(text: 'O ano inteiro, de uma vez. No máximo '),
+              const TextSpan(text: '12', style: monoInherit),
+              const TextSpan(text: ' vezes o mensal.'),
             ]),
             style: muted,
           ),
@@ -385,7 +399,7 @@ class _PlanFormState extends State<_PlanForm> {
             title: 'À venda',
             subtitle: 'Desativado some da página de planos; quem já assina continua.',
             value: _form.active,
-            onChanged: enabled && editing.code != 'student-free' ? (v) => setState(() => _form.active = v) : null,
+            onChanged: enabled && !const {'student-free', 'professional-base'}.contains(editing.code) ? (v) => setState(() => _form.active = v) : null,
           ),
         if (_error != null) AlertBox(_error!),
         AppButton.primary(label: _saving ? 'Salvando...' : 'Salvar', onPressed: enabled ? _save : null, expand: true),

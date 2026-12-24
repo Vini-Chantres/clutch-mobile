@@ -62,6 +62,7 @@ final Map<String, Widget Function(GoRouterState state)> kScreens = {
       ),
   '/termos': (_) => const LegalDocument.terms(),
   '/privacidade': (_) => const LegalDocument.privacy(),
+  '/excluir-conta': (_) => const LegalDocument.deleteAccount(),
   '/notificacoes': (_) => const NotificationsPage(),
   '/noticias': (_) => const NewsListPage(),
   '/noticias/:id': (s) => NewsDetailPage(id: s.pathParameters['id']!),

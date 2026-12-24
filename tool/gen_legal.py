@@ -1,4 +1,4 @@
-"""Gera lib/pages/legal_content.g.dart a partir de Terms.razor e Privacy.razor do APP.
+"""Gera lib/pages/legal_content.g.dart a partir de Terms, Privacy e DeleteAccount.razor do APP.
 
 Uso (na pasta MOBILE):  python tool/gen_legal.py ../APP origin/dev
 
@@ -77,13 +77,15 @@ def dart(name, items):
 
 out = [
     "// GERADO por tool/gen_legal.py a partir do APP; não editar à mão.",
-    f"// Fonte: Terms.razor e Privacy.razor @ {ref}.",
+    f"// Fonte: Terms, Privacy e DeleteAccount.razor @ {ref}.",
     "",
     "import 'legal_block.dart';",
     "",
     dart("kTermsBlocks", blocks(show("SistemaPersonal.Shared/Pages/Legal/Terms.razor"))),
     "",
     dart("kPrivacyBlocks", blocks(show("SistemaPersonal.Shared/Pages/Legal/Privacy.razor"))),
+    "",
+    dart("kDeleteAccountBlocks", blocks(show("SistemaPersonal.Shared/Pages/Legal/DeleteAccount.razor"))),
     "",
 ]
 with open("lib/pages/legal/legal_content.g.dart", "w", encoding="utf-8", newline="\n") as f:

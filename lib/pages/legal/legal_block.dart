@@ -32,10 +32,11 @@ class LegalBlock {
   final int depth;
 }
 
-/// `Terms.razor` e `Privacy.razor`: `.legal-doc` com linha de 1,6.
+/// `Terms.razor`, `Privacy.razor` e `DeleteAccount.razor`: `.legal-doc` com linha de 1,6.
 class LegalDocument extends StatelessWidget {
   const LegalDocument.terms({super.key}) : blocks = kTermsBlocks;
   const LegalDocument.privacy({super.key}) : blocks = kPrivacyBlocks;
+  const LegalDocument.deleteAccount({super.key}) : blocks = kDeleteAccountBlocks;
 
   final List<LegalBlock> blocks;
 

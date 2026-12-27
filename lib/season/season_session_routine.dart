@@ -112,6 +112,85 @@ abstract final class SeasonSessionRoutine {
       }(),
   ];
 
+  /// Uma série comum a mais ou a menos; a última de trabalho nunca sai.
+  static RoutineInput changeSets(RoutineInput routine, int index, int delta) => _change(routine, index, (e) {
+    final sets = [...e.sets]..sort((a, b) => a.setNumber.compareTo(b.setNumber));
+    final last = sets.lastIndexWhere(_regular);
+    if (last < 0 || (delta < 0 && sets.where(_regular).length == 1) || (delta > 0 && sets.length >= 12)) return e;
+    delta > 0 ? sets.insert(last + 1, sets[last]) : sets.removeAt(last);
+    return _exercise(e, sets: [for (final (i, s) in sets.indexed) _set(s, setNumber: i + 1)]);
+  });
+
+  static RoutineInput changeRir(RoutineInput routine, int index, int rir) => _change(
+      routine, index, (e) => _exercise(e, sets: [for (final s in e.sets) _regular(s) ? _set(s, rir: '$rir') : s]));
+
+  /// Troca o exercício e mantém séries, descanso e método. A carga era do antigo: sai.
+  static RoutineInput swap(RoutineInput routine, int index, String exerciseId) {
+    final old = routine.exercises[index].exerciseId;
+    final changed = _change(routine, index,
+        (e) => _exercise(e, exerciseId: exerciseId, sets: [for (final s in e.sets) _set(s, clearLoad: true)]));
+    return changed.coverExerciseId == old ? _routine(changed, changed.exercises, exerciseId) : changed;
+  }
+
+  /// Tira o exercício; o par que ficar sozinho num bi-set vira exercício comum.
+  static RoutineInput remove(RoutineInput routine, int index) {
+    final rest = [...routine.exercises]..removeAt(index);
+    return _routine(
+      routine,
+      [
+        for (final e in rest)
+          e.circuitId != null && rest.where((x) => x.circuitId == e.circuitId).length == 1 ? _exercise(e, alone: true) : e,
+      ],
+      rest.any((e) => e.exerciseId == routine.coverExerciseId) ? routine.coverExerciseId : null,
+    );
+  }
+
+  static RoutineInput _change(RoutineInput r, int index, RoutineExerciseInput Function(RoutineExerciseInput) change) =>
+      _routine(r, [for (final (i, e) in r.exercises.indexed) i == index ? change(e) : e], r.coverExerciseId);
+
+  static RoutineInput _routine(RoutineInput r, List<RoutineExerciseInput> exercises, String? cover) => RoutineInput(
+      id: r.id, name: r.name, notes: r.notes, studentTitle: r.studentTitle, coverExerciseId: cover, exercises: exercises);
+
+  static RoutineExerciseInput _exercise(RoutineExerciseInput e,
+          {String? exerciseId, List<PlannedSetInput>? sets, bool alone = false}) =>
+      RoutineExerciseInput(
+        id: e.id,
+        exerciseId: exerciseId ?? e.exerciseId,
+        notes: e.notes,
+        sets: sets ?? e.sets,
+        circuitId: alone ? null : e.circuitId,
+        combinationType: alone ? null : e.combinationType,
+        exerciseMethod: e.exerciseMethod,
+        methodParams: e.methodParams,
+      );
+
+  static PlannedSetInput _set(PlannedSetInput s, {int? setNumber, String? rir, bool clearLoad = false}) => PlannedSetInput(
+    id: s.id,
+    setNumber: setNumber ?? s.setNumber,
+    targetReps: s.targetReps,
+    targetLoad: clearLoad ? null : s.targetLoad,
+    setType: s.setType,
+    restSeconds: s.restSeconds,
+    targetDurationSeconds: s.targetDurationSeconds,
+    targetRepsMax: s.targetRepsMax,
+    targetSpeed: s.targetSpeed,
+    targetDistanceMeters: s.targetDistanceMeters,
+    rir: rir ?? s.rir,
+    factor: s.factor,
+    deltaReps: s.deltaReps,
+    lockedManual: s.lockedManual,
+    methodKey: s.methodKey,
+    stages: clearLoad
+        ? s.stages?.map((x) => PlannedSetStage(x.label, x.factor, null, x.reps, x.pauseSeconds, x.lockedManual)).toList()
+        : s.stages,
+  );
+
+  static bool _regular(PlannedSetInput s) =>
+      s.targetReps != null &&
+      s.targetDurationSeconds == null &&
+      s.methodKey == null &&
+      ((s.setType ?? '').isEmpty || s.setType!.toLowerCase() == 'normal');
+
   /// "8–12" → (8, 12); "6" → (6, null); texto sem número → (null, null).
   static (int?, int?) reps(String reps) {
     final m = RegExp(r'(\d+)(?:\s*[–-]\s*(\d+))?').firstMatch(reps);

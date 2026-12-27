@@ -18,10 +18,14 @@ class SeasonFollowUp extends StatelessWidget {
     required this.busy,
     required this.onDecide,
     required this.onStartNext,
+    this.newRules = false,
   });
 
   final SeasonProgress progress;
   final bool busy;
+
+  /// Temporada das regras novas: a semana leve corta 40 % do volume.
+  final bool newRules;
   final ValueChanged<bool> onDecide;
   final ValueChanged<SeasonNextProposal> onStartNext;
 
@@ -45,7 +49,7 @@ class SeasonFollowUp extends StatelessWidget {
             children: [
               for (final r in signal.reasons) Text('• $r', style: TextStyle(color: c.text, fontSize: 14)),
               Text(
-                'A semana ${signal.week} (a partir de ${seasonDay(signal.start)}) fica com cerca de 30 % menos carga, '
+                'A semana ${signal.week} (a partir de ${seasonDay(signal.start)}) fica com cerca de ${newRules ? 40 : 30} % menos carga, '
                 '1 série a menos e RIR +2. O que ainda não foi feito é trocado para o aluno.',
                 style: muted,
               ),

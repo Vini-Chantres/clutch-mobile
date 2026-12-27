@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../layout/main_shell.dart' show goBackTo;
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/buttons.dart';
@@ -19,7 +19,7 @@ class BackChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Align(
     alignment: Alignment.centerLeft,
-    child: ChipButton(onPressed: () => context.go(href), child: Text(label)),
+    child: ChipButton(onPressed: () => goBackTo(context, href), child: Text(label)),
   );
 }
 

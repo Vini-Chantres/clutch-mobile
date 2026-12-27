@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../layout/main_shell.dart' show goBackTo;
 import '../../../api/api_client.dart';
 import '../../../api/assessment_api.dart';
 import '../../../api/training_api.dart';
@@ -503,7 +504,7 @@ class _PresencialFlowPageState extends State<PresencialFlowPage> {
         const SizedBox(height: AppSpace.x2),
         Align(
           alignment: Alignment.centerLeft,
-          child: ChipButton(onPressed: () => context.go(_backHref), child: const Text('← Voltar')),
+          child: ChipButton(onPressed: () => goBackTo(context, _backHref), child: const Text('← Voltar')),
         ),
       ]);
     }
@@ -532,7 +533,7 @@ class _PresencialFlowPageState extends State<PresencialFlowPage> {
           if (widget.retroativa == null)
             AppButton.primary(label: 'Apresentar agora', onPressed: () => context.go('$_backHref/${f.id}/apresentacao')),
           AppButton(label: _busy ? 'Gerando…' : 'Baixar PDF', onPressed: _busy ? null : _downloadPdf),
-          AppButton(label: _isSelf ? 'Voltar' : 'Voltar à ficha', onPressed: () => context.go(_backHref)),
+          AppButton(label: _isSelf ? 'Voltar' : 'Voltar à ficha', onPressed: () => goBackTo(context, _backHref)),
         ],
       ),
     ]);

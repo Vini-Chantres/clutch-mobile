@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../layout/student_nav.dart';
 import '../../api/api_client.dart';
 import '../../api/training_api.dart';
 import '../../app/format.dart';
@@ -32,7 +33,11 @@ class HistoryPage extends StatelessWidget {
   /// Aba Endurance (`?tipo=endurance`): na URL para o "voltar" da atividade cair nela.
   final bool endurance;
 
-  String get _back => ownerId == null ? '/treinos' : '/${patient ? 'pacientes' : 'alunos'}/$ownerId/treinos';
+  String get _back => ownerId == null
+      ? '/treinos'
+      : patient
+          ? '/pacientes/$ownerId/treinos'
+          : studentSheet(ownerId!, 'historico');
 
   @override
   Widget build(BuildContext context) => ListView(

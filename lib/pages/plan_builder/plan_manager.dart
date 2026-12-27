@@ -614,6 +614,10 @@ class PlanManagerState extends State<PlanManager> {
                           TextSpan(text: fmtShortDate(p.endDate!), style: mono(context, size: 13.6, color: c.textMuted)),
                         ],
                       ])),
+                      if (!widget.readOnly)
+                        ChipButton(
+                            onPressed: _cloningPlanId != null ? null : () => _clonePlan(p.id),
+                            child: Text(_cloningPlanId == p.id ? 'Clonando...' : 'Clonar')),
                     ]),
                   ),
                 ),
@@ -739,7 +743,10 @@ class PlanManagerState extends State<PlanManager> {
               close();
               _startReplication(p.id);
             }),
-          if (!p.isReadOnly) ...[
+          if (p.seasonId != null)
+            item('Editar na temporada',
+                () => context.go(widget.studentId == null ? '/temporada' : '/alunos/${widget.studentId}/temporada?visao=treinos'))
+          else if (!p.isReadOnly) ...[
             item('Editar', () {
               close();
               _startEdit(p.id);

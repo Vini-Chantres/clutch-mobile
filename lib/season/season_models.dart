@@ -165,6 +165,7 @@ class SeasonDraft {
     required this.firstPhaseSource,
     required this.modalities,
     required this.events,
+    this.basePlanId,
   });
 
   final String objective;
@@ -174,6 +175,9 @@ class SeasonDraft {
   final String? firstPhaseSource;
   final List<SeasonModality> modalities;
   final List<SeasonEvent> events;
+
+  /// Plano que serve de base da musculação (o atual do aluno ou um modelo).
+  final String? basePlanId;
 
   SeasonModality? get principal => modalities.where((m) => m.principal).firstOrNull;
 
@@ -195,6 +199,20 @@ class SeasonDraft {
     firstPhaseSource: firstPhaseSource ?? this.firstPhaseSource,
     modalities: modalities ?? this.modalities,
     events: events ?? this.events,
+    basePlanId: basePlanId,
+  );
+
+  /// Troca a base; [planId] nulo tira o plano (o `copyWith` não apaga campo).
+  SeasonDraft withBase(String? source, [String? planId]) => SeasonDraft(
+    objective: objective,
+    startDate: startDate,
+    durationWeeks: durationWeeks,
+    deloadMode: deloadMode,
+    distribution: distribution,
+    firstPhaseSource: source,
+    modalities: modalities,
+    events: events,
+    basePlanId: planId,
   );
 
   Json toJson() => {
@@ -206,6 +224,7 @@ class SeasonDraft {
     'firstPhaseSource': firstPhaseSource,
     'modalities': [for (final m in modalities) m.toJson()],
     'events': [for (final e in events) e.toJson()],
+    'basePlanId': basePlanId,
   };
 
   @override
@@ -217,6 +236,7 @@ class SeasonDraft {
       other.deloadMode == deloadMode &&
       other.distribution == distribution &&
       other.firstPhaseSource == firstPhaseSource &&
+      other.basePlanId == basePlanId &&
       listEquals(other.modalities, modalities) &&
       listEquals(other.events, events);
 
@@ -228,6 +248,7 @@ class SeasonDraft {
     deloadMode,
     distribution,
     firstPhaseSource,
+    basePlanId,
     Object.hashAll(modalities),
     Object.hashAll(events),
   );
@@ -360,7 +381,7 @@ class SeasonSummary {
 
 @immutable
 class SeasonPlan {
-  const SeasonPlan(this.family, this.summary, this.weeks, this.mesocycles, this.marks, this.warnings);
+  const SeasonPlan(this.family, this.summary, this.weeks, this.mesocycles, this.marks, this.warnings, [this.evidence]);
   factory SeasonPlan.fromJson(Json j) => SeasonPlan(
     j['family'] as String,
     SeasonSummary.fromJson(j['summary'] as Json),
@@ -368,6 +389,7 @@ class SeasonPlan {
     jsonList(j['mesocycles'], SeasonMesocycle.fromJson),
     jsonList(j['marks'], SeasonMark.fromJson),
     _strings(j['warnings']),
+    j['evidence'] == null ? null : jsonList(j['evidence'], SeasonEvidence.fromJson),
   );
   final String family;
   final SeasonSummary summary;
@@ -375,6 +397,9 @@ class SeasonPlan {
   final List<SeasonMesocycle> mesocycles;
   final List<SeasonMark> marks;
   final List<String> warnings;
+
+  /// Só as fontes que valem para esta temporada; nulo = API anterior ao campo.
+  final List<SeasonEvidence>? evidence;
 }
 
 @immutable
@@ -388,6 +413,7 @@ class SeasonInfo {
     required this.currentWeek,
     this.appliedAt,
     this.approvalMode = 'week',
+    this.rules = 1,
   });
 
   factory SeasonInfo.fromJson(Json j) => SeasonInfo(
@@ -402,12 +428,14 @@ class SeasonInfo {
       firstPhaseSource: j['firstPhaseSource'] as String?,
       modalities: jsonList(j['modalities'], SeasonModality.fromJson),
       events: jsonList(j['events'], SeasonEvent.fromJson),
+      basePlanId: j['basePlanId'] as String?,
     ),
     studentWasNew: j['studentWasNew'] as bool,
     plan: SeasonPlan.fromJson(j['plan'] as Json),
     currentWeek: j['currentWeek'] as int,
     appliedAt: j['appliedAt'] == null ? null : DateTime.parse(j['appliedAt'] as String),
     approvalMode: j['approvalMode'] as String? ?? 'week',
+    rules: j['rules'] as int? ?? 1,
   );
 
   final String id;
@@ -423,6 +451,9 @@ class SeasonInfo {
   final DateTime? appliedAt;
   final String approvalMode;
 
+  /// 1 = temporada criada antes das regras novas: continua como estava.
+  final int rules;
+
   SeasonInfo withApplied(DateTime? at) => SeasonInfo(
     id: id,
     version: version,
@@ -432,6 +463,7 @@ class SeasonInfo {
     currentWeek: currentWeek,
     appliedAt: at,
     approvalMode: approvalMode,
+    rules: rules,
   );
 }
 
@@ -478,6 +510,38 @@ class SeasonCurrent {
     season: s,
     needsPlan: needsPlan,
   );
+}
+
+/// Plano que pode ser a base da musculação. [kind]: atual, arquivado ou modelo.
+@immutable
+class SeasonBaseOption {
+  const SeasonBaseOption(this.planId, this.name, this.kind, this.workoutsPerWeek);
+  factory SeasonBaseOption.fromJson(Json j) =>
+      SeasonBaseOption(j['planId'] as String, j['name'] as String, j['kind'] as String, j['workoutsPerWeek'] as int? ?? 0);
+  final String planId, name, kind;
+  final int workoutsPerWeek;
+}
+
+@immutable
+class SeasonBaseIssue {
+  const SeasonBaseIssue(this.routine, this.exercise, this.text);
+  factory SeasonBaseIssue.fromJson(Json j) => SeasonBaseIssue(j['routine'] as String, j['exercise'] as String, j['text'] as String);
+  final String routine, exercise, text;
+}
+
+/// Conferência antes de gerar: problemas da base e cuidados da última avaliação.
+@immutable
+class SeasonBaseReview {
+  const SeasonBaseReview({this.issues = const [], this.pains = const [], this.sides = const [], this.newStudentNote});
+  factory SeasonBaseReview.fromJson(Json j) => SeasonBaseReview(
+    issues: jsonList(j['issues'], SeasonBaseIssue.fromJson),
+    pains: _strings(j['pains']),
+    sides: _strings(j['sides']),
+    newStudentNote: j['newStudentNote'] as String?,
+  );
+  final List<SeasonBaseIssue> issues;
+  final List<String> pains, sides;
+  final String? newStudentNote;
 }
 
 // ── Formatação ──

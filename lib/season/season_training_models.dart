@@ -20,6 +20,7 @@ class SeasonTrainingExercise {
     required this.rir,
     this.percent1Rm,
     this.targetKg,
+    this.alert,
   });
 
   factory SeasonTrainingExercise.fromJson(Json j) => SeasonTrainingExercise(
@@ -32,6 +33,7 @@ class SeasonTrainingExercise {
     rir: j['rir'] as int,
     percent1Rm: j['percent1Rm'] as int?,
     targetKg: (j['targetKg'] as num?)?.toDouble(),
+    alert: j['alert'] as String?,
   );
 
   final String? exerciseId;
@@ -42,7 +44,11 @@ class SeasonTrainingExercise {
   /// Só vem quando há 1RM estimado; sem ele a tela não mostra o %.
   final double? targetKg;
 
-  SeasonTrainingExercise copyWith({String? exerciseId, String? name, int? sets, int? rir, bool clearKg = false}) =>
+  /// Só avisa o personal (queixa da avaliação ou fora do catálogo): nada é trocado sozinho.
+  final String? alert;
+
+  /// [swapped]: a carga e o aviso eram do exercício antigo.
+  SeasonTrainingExercise copyWith({String? exerciseId, String? name, int? sets, int? rir, bool swapped = false}) =>
       SeasonTrainingExercise(
         exerciseId: exerciseId ?? this.exerciseId,
         name: name ?? this.name,
@@ -52,7 +58,8 @@ class SeasonTrainingExercise {
         reps: reps,
         rir: rir ?? this.rir,
         percent1Rm: percent1Rm,
-        targetKg: clearKg ? null : targetKg,
+        targetKg: swapped ? null : targetKg,
+        alert: swapped ? null : alert,
       );
 
   Json toRequest() => {
@@ -113,6 +120,7 @@ class SeasonTrainingSession {
     this.exercises,
     this.blocks,
     this.routine,
+    this.guide,
   });
 
   factory SeasonTrainingSession.fromJson(Json j) => SeasonTrainingSession(
@@ -136,6 +144,7 @@ class SeasonTrainingSession {
     exercises: j['exercises'] == null ? null : jsonList(j['exercises'], SeasonTrainingExercise.fromJson),
     blocks: j['blocks'] == null ? null : jsonList(j['blocks'], SeasonBlock.fromJson),
     routine: j['routine'] == null ? null : _routine(j['routine'] as Json),
+    guide: j['guide'] as String?,
   );
 
   final String key, modalityId, title, phase, status;
@@ -151,6 +160,9 @@ class SeasonTrainingSession {
 
   /// Treino montado no montador da Biblioteca (`CreateRoutineRequest`); nulo = como foi gerado.
   final RoutineInput? routine;
+
+  /// Faixas da fase (séries, repetições, RIR).
+  final String? guide;
 }
 
 RoutineInput _routine(Json j) => RoutineInput(
@@ -200,6 +212,9 @@ class SeasonTrainingWeek {
     required this.approved,
     required this.raceDays,
     required this.sessions,
+    this.notices = const [],
+    this.previousPlan,
+    this.keepsModel = false,
   });
 
   factory SeasonTrainingWeek.fromJson(Json j) => SeasonTrainingWeek(
@@ -215,6 +230,9 @@ class SeasonTrainingWeek {
     approved: j['approved'] as int,
     raceDays: [for (final d in (j['raceDays'] as List?) ?? const []) d as int],
     sessions: jsonList(j['sessions'], SeasonTrainingSession.fromJson),
+    notices: [for (final n in (j['notices'] as List?) ?? const []) n as String],
+    previousPlan: j['previousPlan'] as String?,
+    keepsModel: j['keepsModel'] as bool? ?? false,
   );
 
   final int week, weeks, plannedLoad, generatedLoad, pending, approved;
@@ -222,6 +240,13 @@ class SeasonTrainingWeek {
   final String phaseName;
   final List<int> raceDays;
   final List<SeasonTrainingSession> sessions;
+  final List<String> notices;
+
+  /// Plano antigo à espera de "arquivar ou manter os dois".
+  final String? previousPlan;
+
+  /// A edição pode valer para as próximas semanas (temporadas das regras novas).
+  final bool keepsModel;
 }
 
 @immutable

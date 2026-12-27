@@ -185,9 +185,16 @@ class LifetimePlanOption {
   LifetimePlanOption.fromJson(Map<String, dynamic> j)
       : role = j['role'] as String,
         code = j['code'] as String,
-        name = j['name'] as String;
+        name = j['name'] as String,
+        needsDays = j['needsDays'] as bool? ?? true;
 
   final String role, code, name;
+
+  /// Falso no Embaixador e no gratuito, que não têm prazo.
+  final bool needsDays;
+
+  /// O gratuito encerra na hora o que a pessoa tiver.
+  bool get isFree => !needsDays && code != 'ambassador';
 }
 
 /// Painel de usuários: quem tem acesso liberado e os planos que o admin pode conceder por papel.

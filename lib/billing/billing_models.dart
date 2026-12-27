@@ -7,13 +7,17 @@ int? _intOrNull(Object? v) => (v as num?)?.toInt();
 List<T> _list<T>(Object? v, T Function(Map<String, dynamic>) f) => [for (final x in (v as List? ?? const [])) f(x as Map<String, dynamic>)];
 
 class BillingPlanPrice {
-  const BillingPlanPrice(this.cycle, this.months, this.discountPercent, this.totalPriceCents);
+  const BillingPlanPrice(this.cycle, this.months, this.discountPercent, this.totalPriceCents, {this.compareAtCents});
 
   factory BillingPlanPrice.fromJson(Map<String, dynamic> j) => BillingPlanPrice(j['cycle'] as String, (j['months'] as num).toInt(),
-      (j['discountPercent'] as num).toInt(), (j['totalPriceCents'] as num).toInt());
+      (j['discountPercent'] as num).toInt(), (j['totalPriceCents'] as num).toInt(),
+      compareAtCents: _intOrNull(j['compareAtCents']));
 
   final String cycle;
   final int months, discountPercent, totalPriceCents;
+
+  /// Preço "de", riscado: treino e dieta assinados separados.
+  final int? compareAtCents;
 }
 
 class BillingPlan {
@@ -117,7 +121,7 @@ class PendingUpgrade {
   final String? pixCode, pixQrCodeBase64;
 }
 
-/// Plano em vigor (gratuito para aluno sem assinatura) e o que está em andamento.
+/// Plano em vigor (gratuito para quem não assina) e o que está em andamento.
 class SubscriptionStatus {
   const SubscriptionStatus({
     this.planCode,
@@ -129,6 +133,7 @@ class SubscriptionStatus {
     this.lifetime = false,
     this.grantEndsAt,
     this.pendingUpgrade,
+    this.clientsOverFreePlan,
   });
 
   factory SubscriptionStatus.fromJson(Map<String, dynamic> j) => SubscriptionStatus(
@@ -141,6 +146,7 @@ class SubscriptionStatus {
         lifetime: j['lifetime'] as bool? ?? false,
         grantEndsAt: parseInstantOrNull(j['grantEndsAt']),
         pendingUpgrade: j['pendingUpgrade'] == null ? null : PendingUpgrade.fromJson(j['pendingUpgrade'] as Map<String, dynamic>),
+        clientsOverFreePlan: _intOrNull(j['clientsOverFreePlan']),
       );
 
   final String? planCode, planName;
@@ -148,6 +154,9 @@ class SubscriptionStatus {
   final SubscriptionDetails? subscription, pending;
   final DateTime? grantEndsAt;
   final PendingUpgrade? pendingUpgrade;
+
+  /// Profissional sem assinatura, bloqueado por ter mais alunos do que o Base atende.
+  final int? clientsOverFreePlan;
 }
 
 /// Cartão: abrir [checkoutUrl]. PIX: mostrar o QR e o copia e cola.
@@ -229,6 +238,7 @@ class AdminBillingPlan {
         name = j['name'] as String,
         description = j['description'] as String? ?? '',
         monthlyPriceCents = (j['monthlyPriceCents'] as num).toInt(),
+        annualPriceCents = _intOrNull(j['annualPriceCents']) ?? 0,
         isFree = j['isFree'] as bool? ?? false,
         maxClients = _intOrNull(j['maxClients']),
         maxWorkoutRoutines = _intOrNull(j['maxWorkoutRoutines']),
@@ -241,7 +251,7 @@ class AdminBillingPlan {
         prices = _list(j['prices'], BillingPlanPrice.fromJson);
 
   final String code, audience, name, description;
-  final int monthlyPriceCents, trialDays, subscribers;
+  final int monthlyPriceCents, annualPriceCents, trialDays, subscribers;
   final bool isFree, includesAiWorkout, includesAiDiet, active;
   final int? maxClients, maxWorkoutRoutines, maxDiets;
   final List<BillingPlanPrice> prices;
@@ -269,6 +279,7 @@ class BillingPlanForm {
         name = p.name,
         description = p.description,
         monthlyPriceCents = p.monthlyPriceCents,
+        annualPriceCents = p.annualPriceCents,
         maxClients = p.maxClients,
         maxWorkoutRoutines = p.maxWorkoutRoutines,
         maxDiets = p.maxDiets,
@@ -278,19 +289,19 @@ class BillingPlanForm {
         active = p.active;
 
   String code = '', audience = 'professional', name = '', description = '';
-  int monthlyPriceCents = 0, trialDays = 0;
+  int monthlyPriceCents = 0, annualPriceCents = 0, trialDays = 0;
   int? maxClients, maxWorkoutRoutines, maxDiets;
   bool includesAiWorkout = false, includesAiDiet = false, active = true;
 
   Map<String, Object?> toCreateJson() => {
         'code': code, 'audience': audience, 'name': name, 'description': description,
-        'monthlyPriceCents': monthlyPriceCents, 'maxClients': maxClients, 'maxWorkoutRoutines': maxWorkoutRoutines,
+        'monthlyPriceCents': monthlyPriceCents, 'annualPriceCents': annualPriceCents, 'maxClients': maxClients, 'maxWorkoutRoutines': maxWorkoutRoutines,
         'maxDiets': maxDiets, 'includesAiWorkout': includesAiWorkout, 'includesAiDiet': includesAiDiet,
         'trialDays': trialDays,
       };
 
   Map<String, Object?> toUpdateJson() => {
-        'name': name, 'description': description, 'monthlyPriceCents': monthlyPriceCents, 'maxClients': maxClients,
+        'name': name, 'description': description, 'monthlyPriceCents': monthlyPriceCents, 'annualPriceCents': annualPriceCents, 'maxClients': maxClients,
         'maxWorkoutRoutines': maxWorkoutRoutines, 'maxDiets': maxDiets, 'includesAiWorkout': includesAiWorkout,
         'includesAiDiet': includesAiDiet, 'trialDays': trialDays, 'active': active,
       };
@@ -308,18 +319,26 @@ abstract final class BillingText {
 
   static String date(DateTime? date) => date == null ? '—' : fmtDate(date);
 
-  static const cycles = ['monthly', 'semiannual', 'annual'];
+  /// À venda. O semestral saiu em 22/12/2026, mas quem já assinava segue com ele.
+  static const cycles = ['monthly', 'annual'];
+
+  static String clients(int max) => max == 1 ? '1 aluno ou paciente' : 'Até $max alunos ou pacientes';
+
+  static bool _unlimited(BillingPlan p) =>
+      !p.isFree &&
+      p.maxClients == null &&
+      p.maxWorkoutRoutines == null &&
+      p.maxDiets == null &&
+      !p.includesAiWorkout &&
+      !p.includesAiDiet;
 
   /// O que o plano inclui, em frases curtas para a lista do card.
   static List<String> features(BillingPlan p) => [
-        if (p.maxClients case final clients?)
-          'Até $clients alunos ou pacientes'
-        else if (!p.isFree &&
-            p.maxWorkoutRoutines == null &&
-            p.maxDiets == null &&
-            !p.includesAiWorkout &&
-            !p.includesAiDiet)
-          'Alunos e pacientes ilimitados',
+        if (p.maxClients case final max?) clients(max) else if (_unlimited(p)) 'Alunos e pacientes ilimitados',
+        if (!p.isFree && (p.maxClients != null || _unlimited(p))) ...[
+          'Temporada: periodização com fases, carga e marcos',
+          'Endurance: corrida, bike e natação',
+        ],
         if (p.includesAiWorkout) 'Treinos criados com IA',
         if (p.includesAiDiet) 'Dieta criada com IA',
         if (p.maxWorkoutRoutines case final routines?) 'Até $routines rotinas de treino',

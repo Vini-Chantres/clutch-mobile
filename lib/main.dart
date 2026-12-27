@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'api/api_client.dart';
+import 'api/billing_api.dart';
 import 'api/notifications_api.dart';
 import 'app/env.dart';
 import 'auth/auth_api.dart';
 import 'auth/auth_state.dart';
 import 'auth/session_store.dart';
+import 'billing/store.dart';
 import 'routing/router.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
@@ -47,6 +49,7 @@ Future<void> main() async {
     billing: billing,
     workout: ActiveWorkoutState(PreferencesWorkoutDraftStore(prefs)),
     restNotifier: restNotifier,
+    store: DeviceStore(),
   ));
 }
 
@@ -61,6 +64,7 @@ class ClutchApp extends StatefulWidget {
     this.workout,
     this.restNotifier = const NoRestNotifier(),
     this.haptics = const DeviceHapticAlert(),
+    this.store,
   });
 
   final AuthState auth;
@@ -75,6 +79,9 @@ class ClutchApp extends StatefulWidget {
   /// Aviso nativo do fim do descanso e a vibração do alerta (`IRestNotifier`/`IHapticAlert`).
   final RestNotifier restNotifier;
   final HapticAlert haptics;
+
+  /// Google Play ou App Store. Nulo (testes) = sem compra no app.
+  final Store? store;
 
   @override
   State<ClutchApp> createState() => _ClutchAppState();
@@ -95,6 +102,8 @@ class _ClutchAppState extends State<ClutchApp> {
         Provider.value(value: widget.billing),
         ChangeNotifierProvider(create: (_) => NotificationState()),
         ChangeNotifierProvider.value(value: _workout),
+        // Já na abertura: uma compra confirmada com o app fechado chega assim que ele abre.
+        ChangeNotifierProvider(lazy: false, create: (_) => StorePurchases(BillingApi(widget.api), widget.store)),
         Provider<RestNotifier>.value(value: widget.restNotifier),
         Provider<HapticAlert>.value(value: widget.haptics),
       ],

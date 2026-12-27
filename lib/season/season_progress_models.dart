@@ -49,6 +49,7 @@ class SeasonNextProposal {
         firstPhaseSource: d['firstPhaseSource'] as String?,
         modalities: jsonList(d['modalities'], SeasonModality.fromJson),
         events: jsonList(d['events'], SeasonEvent.fromJson),
+        basePlanId: d['basePlanId'] as String?,
       ),
       SeasonPlan.fromJson(j['plan'] as Json),
       j['beforeAt'] == null ? null : DateTime.parse(j['beforeAt'] as String).toLocal(),

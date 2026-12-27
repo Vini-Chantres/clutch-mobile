@@ -4,11 +4,16 @@ import 'package:clutch/api/api_client.dart';
 import 'package:clutch/auth/auth_api.dart';
 import 'package:clutch/auth/auth_state.dart';
 import 'package:clutch/auth/session_store.dart';
+import 'package:clutch/layout/student_nav.dart';
+import 'package:clutch/main.dart';
 import 'package:clutch/pages/season/season_builder.dart';
 import 'package:clutch/pages/season/season_page.dart';
 import 'package:clutch/pages/season/season_trainings.dart';
 import 'package:clutch/season/season_models.dart';
+import 'package:clutch/season/season_session_routine.dart';
 import 'package:clutch/theme/app_theme.dart';
+import 'package:clutch/theme/theme_controller.dart';
+import 'package:clutch/training/training_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -289,6 +294,8 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
+      // A rolagem guardada por endereço vive enquanto o app está aberto.
+      KeepScroll.forget('/');
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final calls = <http.Request>[];
@@ -693,5 +700,228 @@ void main() {
       expect(find.text('Sinal de semana leve'.toUpperCase()), findsNothing);
       expect(find.text('Deixar leve'), findsNothing);
     });
+
+    // ── Regras novas (22/12/2026) ──
+
+    Map<String, Object?> set(int n, String type, int reps, double kg) =>
+        {'setNumber': n, 'targetReps': reps, 'targetRepsMax': type == 'normal' ? 12 : null, 'targetLoad': kg, 'setType': type, 'restSeconds': 90, 'rir': '2'};
+
+    Map<String, Object?> newWeek({String? previousPlan}) {
+      final week = _week();
+      final gym = {
+        ...((week['sessions'] as List)[1] as Map<String, Object?>),
+        'guide': '3 séries · RIR 2',
+        'exercises': [
+          {'exerciseId': 'e1', 'name': 'Agachamento No Smith', 'pattern': 'agachar', 'patternName': 'Agachar', 'sets': 2, 'reps': '8–12', 'rir': 2, 'percent1Rm': null, 'targetKg': null, 'alert': 'Joelho D: dor 6/10 na avaliação.'},
+        ],
+        'routine': {
+          'name': 'Força geral',
+          'exercises': [
+            {'exerciseId': 'e1', 'notes': 'Devagar', 'sets': [set(1, 'warmup', 15, 20), set(2, 'normal', 8, 60), set(3, 'normal', 8, 60)]},
+          ],
+        },
+      };
+      return {...week, 'sessions': [(week['sessions'] as List)[0], gym], 'notices': ['Começa a fase Base: mesmos exercícios.'], 'previousPlan': previousPlan, 'keepsModel': true};
+    }
+
+    http.Response newRules(http.Request r, {String? previousPlan}) {
+      final path = r.url.path;
+      if (path.endsWith('/catalog')) return ok(_catalog());
+      if (path.endsWith('/current')) return ok(_current(canManage: true, season: {..._season(1), 'appliedAt': '2026-12-12T10:00:00Z', 'rules': 2}));
+      if (path.endsWith('/base-options')) return ok(<Object>[]);
+      if (path.endsWith('/base-review')) return ok({'assessedAt': null, 'routines': 0, 'issues': <Object>[], 'pains': <Object>[], 'sides': <Object>[], 'newStudentNote': null});
+      if (path.endsWith('/exercise-options')) return ok([{'id': 'e2', 'name': 'Leg Press Horizontal'}]);
+      if (path.contains('/weeks/') || path.endsWith('/sessions')) return ok(newWeek(previousPlan: previousPlan));
+      return ok(_overview());
+    }
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+    }
+
+    testWidgets('plano atual já vem como base e vai no pedido', (tester) async {
+      Map<String, dynamic>? created;
+      await pump(tester, 'personal', 'a1', (r) {
+        final path = r.url.path;
+        if (path.endsWith('/catalog')) return ok(_catalog());
+        if (path.endsWith('/current')) return ok(_current(canManage: true));
+        if (path.endsWith('/base-options')) {
+          return ok([{'planId': 'p1', 'name': 'Hipertrofia 4x', 'kind': 'atual', 'routines': 4, 'workoutsPerWeek': 4, 'fromSeason': false}]);
+        }
+        if (path.endsWith('/base-review')) {
+          return ok({
+            'assessedAt': '2026-12-12T10:00:00Z', 'routines': 4, 'pains': ['Cotovelo D: dor 6/10'], 'sides': <Object>[], 'newStudentNote': null,
+            'issues': [{'routine': 'Costas', 'exercise': 'Barra fixa', 'text': 'Pode agravar.', 'unavailable': false}],
+          });
+        }
+        if (path.endsWith('/preview')) return ok(_plan('musc'));
+        created = jsonDecode(r.body) as Map<String, dynamic>;
+        return ok(_season(0));
+      });
+      await show(tester, 'Musculação');
+      await tester.tap(find.text('Musculação'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await show(tester, 'Confira antes de gerar');
+      expect(find.textContaining('Barra fixa', findRichText: true), findsOneWidget);
+      await show(tester, 'Criar temporada');
+      await tester.tap(find.text('Criar temporada'));
+      await tester.pump();
+      await tester.pump();
+      final season = created!['season'] as Map;
+      expect((season['firstPhaseSource'], season['basePlanId']), ('plano', 'p1'));
+      expect(((season['modalities'] as List).single as Map)['sessions'], 4, reason: 'vem do plano atual');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('plano antigo só é arquivado com o sim do personal', (tester) async {
+      Map<String, dynamic>? decision;
+      await pump(tester, 'personal', 'a1', (r) {
+        if (r.url.path.endsWith('/previous-plan')) {
+          decision = jsonDecode(r.body) as Map<String, dynamic>;
+          return ok(_overview());
+        }
+        return newRules(r, previousPlan: decision == null ? 'Hipertrofia 4x' : null);
+      });
+      await tester.tap(find.text('Treinos'));
+      await settle(tester);
+      expect(find.textContaining('Começa a fase Base', findRichText: true), findsOneWidget);
+      expect(decision, isNull);
+      await show(tester, 'Manter os dois');
+      await tester.tap(find.text('Manter os dois'));
+      await settle(tester);
+      expect(decision, {'archive': false});
+      expect(find.text('Manter os dois'), findsNothing);
+    });
+
+    Future<void> openSession(WidgetTester tester) async {
+      await tester.tap(find.text('Treinos'));
+      await settle(tester);
+      await show(tester, 'Força geral');
+      await tester.tap(find.text('Força geral'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapIn(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.pump();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    for (final (answer, forward) in [('Sim, a partir da próxima', true), ('Só nesta semana', false)]) {
+      testWidgets('editar pergunta se vale nas próximas semanas: $answer', (tester) async {
+        Map<String, dynamic>? saved;
+        await pump(tester, 'personal', 'a1', (r) {
+          if (r.method == 'PUT' && r.url.path.endsWith('/trainings/sessions')) saved = jsonDecode(r.body) as Map<String, dynamic>;
+          return newRules(r);
+        });
+        await openSession(tester);
+        expect(find.textContaining('Joelho D: dor 6/10', findRichText: true), findsOneWidget);
+        await tapIn(tester, find.text('Trocar'));
+        await tapIn(tester, find.text('Trocar por…'));
+        await tester.tap(find.text('Leg Press Horizontal').last);
+        await tester.pumpAndSettle();
+        await tapIn(tester, find.descendant(of: find.byType(SeasonSessionEditor), matching: find.text('Aprovar')));
+        expect(find.textContaining('Aplicar estas mudanças nas próximas semanas?', findRichText: true), findsOneWidget);
+        expect(saved, isNull);
+        await tapIn(tester, find.text(answer));
+
+        expect((saved!['action'], saved!['applySwapsToNextWeeks']), ('approve', forward));
+        final exercise = (((saved!['content'] as Map)['routine'] as Map)['exercises'] as List).single as Map;
+        expect((exercise['exerciseId'], exercise['notes']), ('e2', 'Devagar'));
+        expect([for (final x in exercise['sets'] as List) (x as Map)['setType']], ['warmup', 'normal', 'normal']);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('sessão intocada é aprovada sem conteúdo nem pergunta', (tester) async {
+      Map<String, dynamic>? saved;
+      await pump(tester, 'personal', 'a1', (r) {
+        if (r.method == 'PUT' && r.url.path.endsWith('/trainings/sessions')) saved = jsonDecode(r.body) as Map<String, dynamic>;
+        return newRules(r);
+      });
+      await openSession(tester);
+      await tapIn(tester, find.descendant(of: find.byType(SeasonSessionEditor), matching: find.text('Aprovar')));
+      expect(saved!['action'], 'approve');
+      expect(saved!['content'], isNull);
+    });
+
+    testWidgets('copia a semana para a próxima', (tester) async {
+      Map<String, dynamic>? copy;
+      await pump(tester, 'personal', 'a1', (r) {
+        if (r.url.path.endsWith('/copy')) copy = jsonDecode(r.body) as Map<String, dynamic>;
+        return newRules(r);
+      });
+      await tester.tap(find.text('Treinos'));
+      await settle(tester);
+      await show(tester, 'Copiar esta semana para…');
+      await tapIn(tester, find.text('Copiar esta semana para…'));
+      await tapIn(tester, find.text('A próxima'));
+      expect(copy!['scope'], 'next');
+    });
+
+    testWidgets('voltar: sessão → temporada na mesma semana → ficha do aluno', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final mock = MockClient((r) async => r.url.path.contains('/seasons') ? newRules(r) : http.Response('{"error":"fora do teste"}', 404));
+      final base = Uri.parse('http://api.test/');
+      final authApi = AuthApi(base, mock);
+      final auth = AuthState(
+          MemorySessionStore()..stored = StoredSession('A', 'R', AuthUser(id: '9', email: 'a@a', username: 'Conta', role: 'personal')), authApi);
+      await auth.initialize();
+      final billing = BillingGate();
+      final api = ApiClient(baseUrl: base, auth: auth, authApi: authApi, language: ExerciseLanguage(prefs), billing: billing, client: mock);
+      await tester.pumpWidget(ClutchApp(auth: auth, theme: ThemeController(prefs), authApi: authApi, api: api, billing: billing));
+      await settle(tester);
+      final router = tester.widget<MaterialApp>(find.byType(MaterialApp)).routerConfig! as GoRouter;
+      String address() => router.routerDelegate.currentConfiguration.uri.toString();
+
+      router.go('/alunos');
+      await settle(tester);
+      router.go(studentSheet('a1'));
+      await settle(tester);
+      router.go('/alunos/a1/temporada?visao=treinos&semana=1');
+      await settle(tester);
+      await show(tester, 'Força geral');
+      await tester.tap(find.text('Força geral'));
+      await settle(tester);
+      expect(find.byType(SeasonSessionEditor), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.byType(SeasonSessionEditor), findsNothing);
+      expect(address(), '/alunos/a1/temporada?visao=treinos&semana=1');
+
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(address(), studentSheet('a1'), reason: 'nunca "Meus alunos" antes da ficha');
+    });
+  });
+
+  test('ajustes rápidos preservam aquecimento, método, observação e par', () {
+    PlannedSetInput set(int n, String type) => PlannedSetInput(setNumber: n, targetReps: 8, targetLoad: 60, setType: type, restSeconds: 90, rir: '2');
+    final routine = RoutineInput(name: 'A', coverExerciseId: 'e1', exercises: [
+      RoutineExerciseInput(exerciseId: 'e1', notes: 'Devagar', circuitId: 'c', combinationType: 'biset', sets: [set(1, 'warmup'), set(2, 'normal'), set(3, 'dropset')]),
+      RoutineExerciseInput(exerciseId: 'e2', circuitId: 'c', combinationType: 'biset', sets: [set(1, 'normal')]),
+    ]);
+
+    final more = SeasonSessionRoutine.changeSets(routine, 0, 1).exercises[0];
+    expect([for (final s in more.sets) s.setType], ['warmup', 'normal', 'normal', 'dropset']);
+    expect([for (final s in more.sets) s.setNumber], [1, 2, 3, 4]);
+    expect(SeasonSessionRoutine.changeSets(routine, 1, -1).exercises[1].sets, hasLength(1), reason: 'a última comum nunca sai');
+    expect([for (final s in SeasonSessionRoutine.changeRir(routine, 0, 0).exercises[0].sets) s.rir], ['2', '0', '2']);
+
+    final swapped = SeasonSessionRoutine.swap(routine, 0, 'e9');
+    expect((swapped.exercises[0].exerciseId, swapped.exercises[0].notes, swapped.coverExerciseId), ('e9', 'Devagar', 'e9'));
+    expect(swapped.exercises[0].sets.every((s) => s.targetLoad == null), isTrue);
+
+    final alone = SeasonSessionRoutine.remove(routine, 0);
+    expect((alone.exercises.single.exerciseId, alone.exercises.single.circuitId, alone.coverExerciseId), ('e2', null, null));
   });
 }

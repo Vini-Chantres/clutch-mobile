@@ -53,8 +53,26 @@ class SeasonApi {
   Future<ApiResult<SeasonTrainingWeek>> regenerateWeek(String id, int week) =>
       _api.call('POST', '$_base/$id/trainings/weeks/$week/regenerate', parse: (d) => SeasonTrainingWeek.fromJson(d as Json));
 
-  Future<ApiResult<List<SeasonExerciseOption>>> exerciseOptions(String pattern) => _api.call('GET',
-      '$_base/exercise-options?pattern=${Uri.encodeQueryComponent(pattern)}', parse: (d) => jsonList(d, SeasonExerciseOption.fromJson));
+  /// "Copiar esta semana para…": scope = next, phase ou weeks (com [weeks]).
+  Future<ApiResult<SeasonTrainingWeek>> copyWeek(String id, int week, String scope, [List<int>? weeks]) =>
+      _api.call('POST', '$_base/$id/trainings/weeks/$week/copy',
+          body: {'scope': scope, 'weeks': weeks}, parse: (d) => SeasonTrainingWeek.fromJson(d as Json));
+
+  Future<ApiResult<SeasonTrainingOverview>> decidePreviousPlan(String id, bool archive) =>
+      _api.call('PUT', '$_base/$id/trainings/previous-plan',
+          body: {'archive': archive}, parse: (d) => SeasonTrainingOverview.fromJson(d as Json));
+
+  Future<ApiResult<List<SeasonExerciseOption>>> exerciseOptions(String pattern, [String? exerciseId]) => _api.call('GET',
+      '$_base/exercise-options?pattern=${Uri.encodeQueryComponent(pattern)}${exerciseId == null ? '' : '&exerciseId=$exerciseId'}',
+      parse: (d) => jsonList(d, SeasonExerciseOption.fromJson));
+
+  /// Planos do aluno e modelos que podem ser a base da musculação.
+  Future<ApiResult<List<SeasonBaseOption>>> baseOptions(String ownerId) =>
+      _api.call('GET', '$_base/base-options?ownerId=$ownerId', parse: (d) => jsonList(d, SeasonBaseOption.fromJson));
+
+  Future<ApiResult<SeasonBaseReview>> baseReview(String ownerId, String? planId) => _api.call('GET',
+      '$_base/base-review?ownerId=$ownerId${planId == null ? '' : '&planId=$planId'}',
+      parse: (d) => SeasonBaseReview.fromJson(d as Json));
 
   Future<ApiResult<SeasonProgress>> progress(String id) =>
       _api.call('GET', '$_base/$id/progress', parse: (d) => SeasonProgress.fromJson(d as Json));

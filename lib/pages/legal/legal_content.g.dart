@@ -5,7 +5,7 @@ import 'legal_block.dart';
 
 const kTermsBlocks = <LegalBlock>[
   LegalBlock.h1('Termos de Uso'),
-  LegalBlock.version('Vigente desde `24 de dezembro de 2026` · versão `2026-12-24`'),
+  LegalBlock.version('Vigente desde `26 de dezembro de 2026` · versão `2026-12-26`'),
   LegalBlock.p('Estes termos regem o uso do CLUTCH, operado por **DOKIMOS TECNOLOGIA LTDA**, CNPJ `70.637.980/0001-13`. Ao criar uma conta, você declara que leu e aceita estes termos e a {Política de Privacidade|privacidade}.'),
   LegalBlock.h2('1. O que é o CLUTCH'),
   LegalBlock.p('O CLUTCH é uma plataforma que conecta alunos, personal trainers, nutricionistas e academias para montar treinos, registrar a execução, fazer avaliações, acompanhar a evolução e organizar a agenda. O CLUTCH é uma ferramenta: ele não presta serviço de educação física, nutrição ou medicina, e não substitui consulta nem avaliação de um profissional de saúde.'),
@@ -53,7 +53,7 @@ const kTermsBlocks = <LegalBlock>[
 
 const kPrivacyBlocks = <LegalBlock>[
   LegalBlock.h1('Política de Privacidade'),
-  LegalBlock.version('Vigente desde `24 de dezembro de 2026` · versão `2026-12-24`'),
+  LegalBlock.version('Vigente desde `26 de dezembro de 2026` · versão `2026-12-26`'),
   LegalBlock.p('Esta política explica quais dados pessoais o CLUTCH trata, por que, com quem eles são compartilhados e como você exerce seus direitos, conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD).'),
   LegalBlock.h2('1. Quem é o controlador'),
   LegalBlock.p('O CLUTCH é operado por **DOKIMOS TECNOLOGIA LTDA**, CNPJ `70.637.980/0001-13`, com sede em Rua Wilson Pedro Speridião, 270 - Bauru/SP (“CLUTCH”, “nós”). Encarregado pelo tratamento de dados (DPO): DOKIMOS TECNOLOGIA LTDA — {contato@clutch.app.br|mailto:contato@clutch.app.br}.'),

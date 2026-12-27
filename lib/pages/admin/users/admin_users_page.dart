@@ -253,7 +253,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
               if (const ['student', 'personal', 'nutritionist'].contains(u.role))
                 ChipButton(
                   onPressed: () => _openModal(
-                    'Período gratuito',
+                    'Plano',
                     (_) => _LifetimeModal(
                       billing: _billing,
                       user: u,
@@ -261,7 +261,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                       plans: _lifetime?.plans.where((p) => p.role == u.role).toList() ?? const [],
                     ),
                   ),
-                  child: const Text('Período grátis'),
+                  child: const Text('Plano'),
                 ),
               ChipButton(onPressed: () => _delete(u), child: const Text('Excluir')),
             ],
@@ -456,7 +456,7 @@ class _ResetModalState extends State<_ResetModal> {
       );
 }
 
-/// Período gratuito: libera ou troca o plano por N dias; "Retirar acesso" revoga.
+/// Troca o plano da conta: Embaixador (sem prazo), plano à venda por N dias ou o gratuito.
 class _LifetimeModal extends StatefulWidget {
   const _LifetimeModal({required this.billing, required this.user, required this.grant, required this.plans});
   final BillingApi billing;
@@ -473,6 +473,42 @@ class _LifetimeModalState extends State<_LifetimeModal> {
   final _days = TextEditingController(text: '30');
   bool _saving = false;
   String? _error;
+  SubscriptionStatus? _current;
+
+  LifetimePlanOption? get _chosen => widget.plans.where((p) => p.code == _plan).firstOrNull;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCurrent();
+  }
+
+  Future<void> _loadCurrent() async {
+    final result = await widget.billing.getUserSubscription(widget.user.id);
+    if (mounted && result.isSuccess) setState(() => _current = result.value);
+  }
+
+  String get _currentPlan {
+    final grant = widget.grant;
+    if (grant != null) return '${grant.planName}, ${grantLabel(grant)}';
+    final status = _current;
+    if (status == null) return '—';
+    final paid = status.subscription;
+    return paid != null
+        ? '${paid.planName}, ${BillingText.status(paid.status).toLowerCase()}'
+        : status.planName ?? 'sem plano';
+  }
+
+  String get _effect => switch (_chosen) {
+        LifetimePlanOption(isFree: true) =>
+          'Encerra agora o plano que a pessoa tiver, pago ou liberado, e a renovação no cartão. '
+              'O que ela já pagou não é devolvido por aqui.',
+        LifetimePlanOption(needsDays: false) =>
+          'Acesso a tudo o que o papel da conta oferece, sem cobrança e sem prazo, até um admin retirar. '
+              'Se a pessoa paga no cartão, a renovação é cancelada.',
+        _ => 'Vale pelos dias informados, sem cartão. Ao acabar, a pessoa precisa assinar e já não tem os dias de '
+            'teste. Se ela paga no cartão, a renovação é cancelada.',
+      };
 
   @override
   void dispose() {
@@ -482,11 +518,21 @@ class _LifetimeModalState extends State<_LifetimeModal> {
 
   Future<void> _grant() async {
     if (_plan.isEmpty) return;
+    final chosen = _chosen;
+    if (chosen != null && chosen.isFree) {
+      final ok = await askConfirmation(context,
+          title: 'Passar para o gratuito',
+          message: '${widget.user.username} perde agora o plano que tiver, pago ou liberado.',
+          confirmLabel: 'Passar para o gratuito',
+          cancelLabel: 'Manter');
+      if (!ok || !mounted) return;
+    }
     setState(() {
       _saving = true;
       _error = null;
     });
-    final result = await widget.billing.grantLifetime(widget.user.id, _plan, int.tryParse(_days.text.trim()) ?? 0);
+    final result = await widget.billing.grantLifetime(
+        widget.user.id, _plan, chosen?.needsDays == false ? null : int.tryParse(_days.text.trim()) ?? 0);
     if (!mounted) return;
     if (result.isSuccess) {
       Navigator.of(context).pop(true);
@@ -531,21 +577,15 @@ class _LifetimeModalState extends State<_LifetimeModal> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionTitle('Período gratuito — ${widget.user.username}'),
+          SectionTitle('Plano — ${widget.user.username}'),
           const SizedBox(height: AppSpace.x1),
-          const MutedText('Libera o plano escolhido pelos dias informados, sem cartão. Ao acabar, a pessoa precisa '
-              'assinar e já não tem os 7 dias de teste. Se ela paga uma assinatura no cartão, a renovação é cancelada.'),
-          if (grant != null) ...[
-            const SizedBox(height: AppSpace.x1),
-            Text.rich(
-              TextSpan(children: [
-                const TextSpan(text: 'Hoje: '),
-                TextSpan(text: grant.planName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                TextSpan(text: ', ${grantLabel(grant)}.'),
-              ]),
-              style: TextStyle(color: context.colors.textMuted, fontSize: 14.4),
-            ),
-          ],
+          Text.rich(
+            TextSpan(children: [
+              const TextSpan(text: 'Hoje: '),
+              TextSpan(text: _currentPlan, style: const TextStyle(fontWeight: FontWeight.w700)),
+            ]),
+            style: TextStyle(color: context.colors.textMuted, fontSize: 14.4),
+          ),
           const SizedBox(height: AppSpace.x2),
           if (widget.plans.isNotEmpty)
             AppSelect<String>(
@@ -554,12 +594,15 @@ class _LifetimeModalState extends State<_LifetimeModal> {
               options: [for (final p in widget.plans) (p.code, p.name)],
               onChanged: _saving ? null : (v) => setState(() => _plan = v),
             ),
-          const SizedBox(height: AppSpace.x2),
-          AppTextField(label: 'Dias grátis', controller: _days, numeric: true, enabled: !_saving),
+          if (_chosen?.needsDays != false) ...[
+            const SizedBox(height: AppSpace.x2),
+            AppTextField(label: 'Dias grátis', controller: _days, numeric: true, enabled: !_saving),
+          ],
+          const SizedBox(height: AppSpace.x1),
+          MutedText(_effect),
           const SizedBox(height: AppSpace.x2),
           _actions([
-            AppButton.primary(
-                label: grant == null ? 'Liberar período gratuito' : 'Trocar período', onPressed: _saving ? null : _grant),
+            AppButton.primary(label: 'Trocar plano', onPressed: _saving ? null : _grant),
             if (grant != null) ChipButton(onPressed: _saving ? null : _revoke, child: const Text('Retirar acesso')),
             AppButton(label: 'Cancelar', onPressed: _saving ? null : () => Navigator.of(context).pop()),
           ]),

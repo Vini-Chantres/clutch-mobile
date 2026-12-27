@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../layout/main_shell.dart' show goBackTo;
+import '../../layout/student_nav.dart';
 import '../../api/api_client.dart';
 import '../../api/links_api.dart';
 import '../../api/training_api.dart';
@@ -72,7 +74,9 @@ class _PlanViewPageState extends State<PlanViewPage> {
           ? '/treinos'
           : _user?.role == Roles.nutritionist
               ? '/pacientes'
-              : '/alunos';
+              : _plan == null
+                  ? '/alunos'
+                  : studentSheet(_plan!.ownerId);
 
   @override
   void initState() {
@@ -111,7 +115,9 @@ class _PlanViewPageState extends State<PlanViewPage> {
     final plan = result.value!;
     final role = _user?.role;
     _isOwner = plan.ownerId == _user?.id;
+    // Plano da temporada: quem muda o treino é a sessão da temporada.
     _canEdit = !plan.isReadOnly &&
+        plan.seasonId == null &&
         (_isOwner || role == Roles.personal || role == Roles.manager || role == Roles.admin);
 
     final catalog = await _api.listExercises();
@@ -212,10 +218,20 @@ class _PlanViewPageState extends State<PlanViewPage> {
           if (plan.generatedByAi) const AiBadge(),
         ]),
         if (!_isOwner) Muted('Aluno: ${plan.ownerName}'),
+        if (plan.seasonId != null)
+          AppCard(
+            outlined: true,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: AppSpace.x1, children: [
+              const Muted('Este plano é montado pela temporada. Para mudar um treino, abra a sessão dela.'),
+              AppButton(
+                  label: 'Abrir a temporada',
+                  onPressed: () => context.go(_isOwner ? '/temporada' : '/alunos/${plan.ownerId}/temporada?visao=treinos')),
+            ]),
+          ),
         for (final routine in plan.routines) _routine(context, routine),
         Wrap(spacing: AppSpace.x1, runSpacing: AppSpace.x1, children: [
           if (_canEdit) AppButton(label: 'Editar', onPressed: () => setState(() => _editing = true)),
-          AppButton(label: 'Voltar', onPressed: () => context.go(_backHref)),
+          AppButton(label: 'Voltar', onPressed: () => goBackTo(context, _backHref)),
         ]),
       ],
     ]);
@@ -423,7 +439,7 @@ class _StudentPlansPageState extends State<StudentPlansPage> {
   List<Exercise> _catalog = const [];
   List<WorkoutPlanTarget> _targets = const [];
   String _title = 'Treinos do aluno';
-  String _backHref = '/alunos';
+  late String _backHref = studentSheet(widget.studentId);
   bool _clinicalReadOnly = false;
   bool _ready = false;
   int _generation = 0;
@@ -447,7 +463,7 @@ class _StudentPlansPageState extends State<StudentPlansPage> {
     var catalog = const <Exercise>[];
     var targets = const <WorkoutPlanTarget>[];
     var title = 'Treinos do aluno';
-    var back = '/alunos';
+    var back = studentSheet(widget.studentId);
     final clinical = role == Roles.nutritionist;
     setState(() => _ready = false);
 
@@ -504,7 +520,7 @@ class _StudentPlansPageState extends State<StudentPlansPage> {
       }
     }
 
-    back = role == Roles.manager ? '/gestao' : '/alunos';
+    if (role == Roles.manager) back = '/gestao';
     done();
   }
 
@@ -514,7 +530,7 @@ class _StudentPlansPageState extends State<StudentPlansPage> {
       if (!widget.embedded) ...[
         Align(
           alignment: Alignment.centerLeft,
-          child: ChipButton(onPressed: () => context.go(_backHref), child: const Text('← Voltar')),
+          child: ChipButton(onPressed: () => goBackTo(context, _backHref), child: const Text('← Voltar')),
         ),
         PageTitle(_title),
       ],

@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../layout/main_shell.dart' show goBackTo;
+import '../../layout/student_nav.dart';
 import '../../api/api_client.dart';
 import '../../api/assessment_api.dart';
 import '../../api/links_api.dart';
@@ -243,7 +245,7 @@ class _AvaliacaoFisicaPageState extends State<AvaliacaoFisicaPage> {
       _openFotos = null;
       _clearPhotos();
       _studentName = 'aluno';
-      _backHref = '/alunos';
+      _backHref = (widget.studentId ?? '').isEmpty ? '/alunos' : studentSheet(widget.studentId!, 'avaliacao');
       _resetEditor();
       // Rota sem aluno = a própria avaliação; com aluno = personal, nutricionista, gestor.
       _isSelf = (widget.studentId ?? '').isEmpty;
@@ -948,7 +950,7 @@ class _AvaliacaoFisicaPageState extends State<AvaliacaoFisicaPage> {
       if (_mode == _Mode.landing && !widget.embedded)
         Align(
           alignment: Alignment.centerLeft,
-          child: ChipButton(onPressed: () => context.go(_backHref), child: const Text('← Voltar')),
+          child: ChipButton(onPressed: () => goBackTo(context, _backHref), child: const Text('← Voltar')),
         ),
       if (!widget.embedded) PageTitle('Avaliação Física — $_studentName'),
       if (_error != null)

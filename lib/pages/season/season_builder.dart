@@ -24,8 +24,8 @@ const _eventNames = {
 };
 const _gymFamilies = {'estet', 'forca', 'saude'};
 const _firstPhase = [
-  ('clutch', 'Treinos Clutch do nível', 'Prontos, com vídeo. Séries e RIR seguem a fase sozinhos.'),
-  ('zero', 'Montar do zero', 'Abre o editor com a fase e as faixas já marcadas.'),
+  ('clutch', 'Treinos Clutch do nível', 'Prontos, com vídeo. Séries e RIR seguem a fase.'),
+  ('zero', 'Montar do zero', 'As sessões saem vazias, com as faixas da fase, e você monta no editor.'),
 ];
 const _deload = [('auto', 'Pelo nível'), ('leve', 'Fixa'), ('sinal', 'Por sinal'), ('none', 'Não usar')];
 
@@ -50,11 +50,11 @@ abstract final class SeasonDraftRules {
     return d.copyWith(objective: pm.objectives.first.id);
   }
 
-  static SeasonDraft toggle(SeasonCatalog catalog, SeasonDraft d, SeasonModalityOption mod, bool newStudent) {
+  static SeasonDraft toggle(SeasonCatalog catalog, SeasonDraft d, SeasonModalityOption mod, bool newStudent, [int? planSessions]) {
     if (d.modalities.any((m) => m.id == mod.id)) return remove(catalog, d, mod.id);
     if (d.modalities.length >= 4) return d;
     final first = d.modalities.isEmpty;
-    final added = SeasonModality(mod.id, first, newStudent ? 'ini' : 'int', _gymFamilies.contains(mod.family) ? 2 : 3, 60);
+    final added = SeasonModality(mod.id, first, newStudent ? 'ini' : 'int', planSessions ?? (_gymFamilies.contains(mod.family) ? 2 : 3), 60);
     return fixObjective(catalog, d.copyWith(modalities: [...d.modalities, added], events: first ? const [] : d.events));
   }
 
@@ -103,7 +103,17 @@ class SeasonBuilder extends StatefulWidget {
     required this.error,
     required this.onSave,
     required this.onEnd,
+    this.bases = const [],
+    this.review,
+    this.showBase = true,
   });
+
+  /// Planos do aluno e modelos que podem ser a base da musculação.
+  final List<SeasonBaseOption> bases;
+  final SeasonBaseReview? review;
+
+  /// Falso nas temporadas antigas, que não têm base.
+  final bool showBase;
 
   final SeasonCatalog catalog;
   final SeasonCurrent context;
@@ -126,6 +136,23 @@ class _SeasonBuilderState extends State<SeasonBuilder> {
   SeasonModalityOption? get _pm => _d.principal == null ? null : _cat.find(_d.principal!.id);
   bool get _needsEvent => _pm != null && _cat.needsEvent(_pm!.family, _d.objective);
   bool get _collective => _pm?.family == 'col';
+
+  bool get _hasGym => _d.modalities.any((m) => const {..._gymFamilies, 'misto'}.contains(_cat.find(m.id)?.family));
+  SeasonBaseOption? get _current => widget.bases.where((b) => b.kind == 'atual').firstOrNull;
+  List<SeasonBaseOption> get _others => widget.bases.where((b) => b.planId != _current?.planId).toList();
+  bool get _usesOther =>
+      _d.firstPhaseSource == 'modelo' || (_d.firstPhaseSource == 'plano' && _d.basePlanId != _current?.planId);
+  bool get _missingBase =>
+      widget.showBase &&
+      _hasGym &&
+      !const {'clutch', 'zero'}.contains(_d.firstPhaseSource) &&
+      _d.basePlanId == null;
+
+  /// Sessões por semana do plano ativo, para a musculação.
+  int? _planSessions(String id) {
+    final n = _current?.workoutsPerWeek;
+    return _gymFamilies.contains(_cat.find(id)?.family) && _cat.sessions.contains(n) ? n : null;
+  }
 
   void _set(SeasonDraft d) => widget.onChanged(SeasonDraftRules.fixObjective(_cat, d));
 
@@ -216,7 +243,7 @@ class _SeasonBuilderState extends State<SeasonBuilder> {
                       child: PerfChip(
                         label: m.available ? m.name : '${m.name} · em breve',
                         selected: _d.modalities.any((x) => x.id == m.id),
-                        onTap: m.available ? () => _set(SeasonDraftRules.toggle(_cat, _d, m, ctx.isNewStudent)) : () {},
+                        onTap: m.available ? () => _set(SeasonDraftRules.toggle(_cat, _d, m, ctx.isNewStudent, _planSessions(m.id))) : () {},
                       ),
                     ),
                 ],
@@ -307,8 +334,12 @@ class _SeasonBuilderState extends State<SeasonBuilder> {
                           children: [
                             swatch(modalityColor(c, i)),
                             Expanded(
-                              child: Text(
-                                _cat.name(m.id),
+                              child: Text.rich(
+                                TextSpan(children: [
+                                  TextSpan(text: _cat.name(m.id)),
+                                  if (!widget.existing && _planSessions(m.id) == m.sessions)
+                                    TextSpan(text: ' · do plano atual', style: label.copyWith(fontWeight: FontWeight.w400)),
+                                ]),
                                 style: TextStyle(color: c.text, fontSize: 13, fontWeight: FontWeight.w700),
                               ),
                             ),
@@ -395,45 +426,45 @@ class _SeasonBuilderState extends State<SeasonBuilder> {
                     ],
             ),
 
-            if (ctx.isNewStudent)
-              // 5 · Para começar (decisão D5: sem a opção de IA na 1ª entrega)
+            if (widget.showBase && _hasGym)
+              // 5 · Base da musculação (MONT-05; a opção de IA ficou para depois)
               _Step(
                 n: 5,
-                done: true,
-                title: 'Para começar',
+                done: !_missingBase,
+                title: 'Base da musculação',
+                hint: 'de onde saem os exercícios',
                 children: [
-                  for (final (key, title, text) in _firstPhase)
-                    Semantics(
-                      button: true,
-                      selected: _d.firstPhaseSource == key,
-                      child: InkWell(
-                        onTap: () => _set(_d.copyWith(firstPhaseSource: key)),
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: kMinTouch),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: AppSpace.x1),
-                          decoration: BoxDecoration(
-                            color: _d.firstPhaseSource == key ? c.accentSoft : c.surface2,
-                            border: Border.all(color: _d.firstPhaseSource == key ? c.accent : c.border),
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 2,
-                            children: [
-                              Text(
-                                title,
-                                style: TextStyle(color: c.text, fontSize: 13, fontWeight: FontWeight.w700),
-                              ),
-                              Text(text, style: TextStyle(color: c.textMuted, fontSize: 13)),
-                            ],
-                          ),
-                        ),
-                      ),
+                  if (_current case final current?)
+                    _baseOption(
+                      'Plano atual: ${current.name}',
+                      'A semana 1 é uma cópia igual; as outras progridem a partir dela.',
+                      _d.firstPhaseSource == 'plano' && _d.basePlanId == current.planId,
+                      () => _set(_d.withBase('plano', current.planId)),
                     ),
-                  Text('Avaliação inicial na semana 1. Os treinos de cada fase chegam na próxima etapa da periodização.', style: label),
+                  if (_others.isNotEmpty)
+                    _baseOption(
+                      'Outro plano ou modelo',
+                      'Da sua biblioteca ou dos planos arquivados do aluno.',
+                      _usesOther,
+                      () => _usesOther ? null : _set(_d.withBase('modelo')),
+                    ),
+                  if (_others.isNotEmpty && _usesOther)
+                    AppSelect<String?>(
+                      label: 'Plano ou modelo',
+                      value: _others.any((b) => b.planId == _d.basePlanId) ? _d.basePlanId : null,
+                      options: [
+                        (null, 'Escolha…'),
+                        for (final b in _others)
+                          (b.planId, '${b.name} · ${b.kind == 'modelo' ? 'modelo' : b.kind == 'arquivado' ? 'arquivado' : 'do aluno'}'),
+                      ],
+                      onChanged: (v) => _set(_d.withBase('modelo', v)),
+                    ),
+                  for (final (key, title, text) in _firstPhase)
+                    _baseOption(title, text, _d.firstPhaseSource == key, () => _set(_d.withBase(key))),
+                  if (widget.existing) Text('Trocar a base muda as sessões ainda não aprovadas nem editadas.', style: label),
                 ],
               ),
+            if (widget.review case final r?) ..._reviewNotes(r),
           ],
 
           // Ajustes finos
@@ -495,12 +526,14 @@ class _SeasonBuilderState extends State<SeasonBuilder> {
             expand: true,
             label: pm == null
                 ? 'Escolha a modalidade principal'
+                : _missingBase
+                ? 'Escolha a base da musculação'
                 : widget.busy
                 ? 'Salvando…'
                 : widget.existing
                 ? (widget.dirty ? 'Salvar alterações' : 'Temporada salva')
                 : 'Criar temporada',
-            onPressed: pm == null || widget.busy || (widget.existing && !widget.dirty) ? null : widget.onSave,
+            onPressed: pm == null || _missingBase || widget.busy || (widget.existing && !widget.dirty) ? null : widget.onSave,
           ),
           if (widget.existing) ...[
             const SizedBox(height: AppSpace.x1),
@@ -509,6 +542,68 @@ class _SeasonBuilderState extends State<SeasonBuilder> {
         ],
       ),
     );
+  }
+
+  Widget _baseOption(String title, String text, bool selected, VoidCallback onTap) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: kMinTouch),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: AppSpace.x1),
+          decoration: BoxDecoration(
+            color: selected ? c.accentSoft : c.surface2,
+            border: Border.all(color: selected ? c.accent : c.border),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(title, style: TextStyle(color: c.text, fontSize: 13, fontWeight: FontWeight.w700)),
+              Text(text, style: TextStyle(color: c.textMuted, fontSize: 13)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Cuidados da última avaliação e problemas da base: só avisa, nada é trocado sozinho.
+  List<Widget> _reviewNotes(SeasonBaseReview r) {
+    final c = context.colors;
+    final lines = [
+      ...r.pains,
+      if (_hasGym) ...[for (final i in r.issues) '${i.exercise} (${i.routine}): ${i.text}', ...r.sides],
+    ];
+    return [
+      if (r.newStudentNote != null) ...[const SizedBox(height: AppSpace.x1), seasonCallout(context, r.newStudentNote!)],
+      if (lines.isNotEmpty) ...[
+        const SizedBox(height: AppSpace.x1),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: c.surface2,
+            border: Border.all(color: c.above),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 4,
+            children: [
+              Text('Confira antes de gerar', style: TextStyle(color: c.text, fontSize: 13, fontWeight: FontWeight.w700)),
+              Text('Nada é trocado sozinho: você decide.', style: TextStyle(color: c.textMuted, fontSize: 12)),
+              for (final line in lines) Text('• $line', style: TextStyle(color: c.text, fontSize: 13)),
+            ],
+          ),
+        ),
+      ],
+      const SizedBox(height: AppSpace.x1),
+    ];
   }
 }
 

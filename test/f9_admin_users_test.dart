@@ -173,6 +173,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('admin torna Embaixador sem dias e confirma antes de passar para o gratuito', (tester) async {
+    final (calls, _) = await _pump(tester, const AdminUsersPage(), (r) {
+      if (r.url.path == '/api/admin/billing/lifetime') {
+        return _ok({
+          'grants': [],
+          'plans': [
+            {'role': 'personal', 'code': 'ambassador', 'name': 'Embaixador', 'needsDays': false},
+            {'role': 'personal', 'code': 'professional-base', 'name': 'Base', 'needsDays': false},
+            {'role': 'personal', 'code': 'professional-unlimited', 'name': 'Pódio', 'needsDays': true},
+          ],
+        });
+      }
+      if (r.url.path == '/api/admin/billing/users/u2/subscription') {
+        return _ok({'planCode': 'professional-base', 'planName': 'Base', 'hasAccess': true});
+      }
+      if (r.method == 'PUT') {
+        return _ok({
+          'userId': 'u2', 'planCode': 'ambassador', 'planName': 'Embaixador',
+          'grantedAt': '2026-12-27T00:00:00Z', 'endsAt': null,
+        });
+      }
+      return _listUsers(r, [_user('u2', 'bia@clutch.app.br', 'Bia Personal', 'personal')]);
+    });
+    List<http.Request> puts() => calls.where((c) => c.method == 'PUT').toList();
+
+    await tester.tap(find.text('Plano'));
+    await _settle(tester);
+    expect(find.textContaining('Hoje: Base', findRichText: true), findsOneWidget);
+    expect(find.text('Dias grátis'), findsOneWidget);
+    await _choose(tester, 'Pódio', 'Embaixador');
+    expect(find.text('Dias grátis'), findsNothing, reason: 'Embaixador não tem prazo');
+    await tester.tap(find.text('Trocar plano'));
+    await _settle(tester);
+    expect(jsonDecode(puts().single.body), {'planCode': 'ambassador', 'days': null});
+
+    await tester.tap(find.text('Plano'));
+    await _settle(tester);
+    await _choose(tester, 'Pódio', 'Base');
+    await tester.tap(find.text('Trocar plano'));
+    await _settle(tester);
+    expect(puts(), hasLength(1), reason: 'passar para o gratuito pede confirmação antes');
+    expect(find.text('Passar para o gratuito'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('contas são paginadas pela API', (tester) async {
     final users = [
       for (var i = 1; i <= 120; i++)

@@ -9,7 +9,7 @@ import '../../widgets/surfaces.dart';
 import '../home/home_widgets.dart' show unitSpan;
 import '../profile/profile_widgets.dart' show SectionTitle;
 
-/// `BillingCycleToggle.razor`: mensal / semestral / anual, com o desconto de cada ciclo ao lado.
+/// `BillingCycleToggle.razor`: mensal / anual, com o maior desconto do ciclo ao lado.
 class BillingCycleToggle extends StatelessWidget {
   const BillingCycleToggle({super.key, required this.value, required this.onChanged, required this.plans, this.disabled = false});
 
@@ -18,13 +18,15 @@ class BillingCycleToggle extends StatelessWidget {
   final List<BillingPlan> plans;
   final bool disabled;
 
-  int? _discountFor(String cycle) {
-    for (final plan in plans) {
-      for (final p in plan.prices) {
-        if (p.cycle == cycle) return p.discountPercent;
-      }
-    }
-    return null;
+  /// "-17%", ou "até -40%" quando os planos têm descontos diferentes.
+  String? _discountFor(String cycle) {
+    final all = {
+      for (final plan in plans)
+        for (final p in plan.prices)
+          if (p.cycle == cycle) p.discountPercent
+    };
+    final max = all.fold(0, (a, b) => a > b ? a : b);
+    return max == 0 ? null : '${all.length > 1 ? 'até ' : ''}-$max%';
   }
 
   @override
@@ -39,9 +41,9 @@ class BillingCycleToggle extends StatelessWidget {
                 onPressed: disabled ? null : () => onChanged(cycle),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Text(BillingText.cycle(cycle)),
-                  if (_discountFor(cycle) case final d? when d > 0) ...[
+                  if (_discountFor(cycle) case final d?) ...[
                     const SizedBox(width: AppSpace.x1),
-                    Text('-$d%', style: monoInherit.copyWith(fontSize: 12)),
+                    Text(d, style: monoInherit.copyWith(fontSize: 12)),
                   ],
                 ]),
               ),
@@ -89,6 +91,20 @@ class BillingPlanCard extends StatelessWidget {
             spacing: AppSpace.x1,
             runSpacing: 4,
             children: [
+              if (price?.compareAtCents case final compareAt?)
+                SizedBox(
+                  width: double.infinity,
+                  child: Text.rich(
+                    TextSpan(children: [
+                      const TextSpan(text: 'de '),
+                      TextSpan(
+                          text: 'R\$ ${BillingText.amount(compareAt)}',
+                          style: monoInherit.copyWith(decoration: TextDecoration.lineThrough)),
+                      const TextSpan(text: ' por'),
+                    ]),
+                    style: muted.copyWith(fontSize: 14),
+                  ),
+                ),
               Text.rich(TextSpan(children: [
                 unitSpan(context, 'R\$', 32),
                 TextSpan(
@@ -104,8 +120,21 @@ class BillingPlanCard extends StatelessWidget {
                       TextSpan(children: [
                         const TextSpan(text: 'equivale a '),
                         TextSpan(
-                            text: 'R\$ ${BillingText.amount(price.totalPriceCents ~/ price.months)}', style: monoInherit),
+                            text: 'R\$ ${BillingText.amount((price.totalPriceCents / price.months).round())}', style: monoInherit),
                         const TextSpan(text: '/mês'),
+                      ]),
+                      style: muted.copyWith(fontSize: 14),
+                    ),
+                  ),
+                if (price.compareAtCents case final compareAt?)
+                  SizedBox(
+                    width: double.infinity,
+                    child: Text.rich(
+                      TextSpan(children: [
+                        const TextSpan(text: 'economize '),
+                        TextSpan(
+                            text: 'R\$ ${BillingText.amount(compareAt - price.totalPriceCents)}', style: monoInherit),
+                        const TextSpan(text: ' por mês'),
                       ]),
                       style: muted.copyWith(fontSize: 14),
                     ),

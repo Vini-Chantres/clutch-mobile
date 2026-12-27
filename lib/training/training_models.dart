@@ -145,15 +145,18 @@ class Exercise {
 }
 
 class ExerciseInput {
-  const ExerciseInput(this.name, this.muscleGroup, this.description, this.videoUrl, this.trackingType);
+  const ExerciseInput(this.name, this.muscleGroup, this.description, this.videoUrl, this.trackingType,
+      {this.bodyPart, this.equipment});
   final String name;
-  final String? muscleGroup, description, videoUrl, trackingType;
+  final String? muscleGroup, description, videoUrl, trackingType, bodyPart, equipment;
   Json toJson() => {
         'name': name,
         'muscleGroup': muscleGroup,
         'description': description,
         'videoUrl': videoUrl,
         'trackingType': trackingType,
+        'bodyPart': bodyPart,
+        'equipment': equipment,
       };
 }
 
@@ -490,6 +493,7 @@ class WorkoutPlan {
     this.isGlobalTemplate = false,
     this.workoutsPerWeek = 0,
     this.generatedByAi = false,
+    this.seasonId,
   });
   factory WorkoutPlan.fromJson(Json j) => WorkoutPlan(
         id: j['id'] as String,
@@ -506,11 +510,15 @@ class WorkoutPlan {
         isGlobalTemplate: j['isGlobalTemplate'] as bool? ?? false,
         workoutsPerWeek: j['workoutsPerWeek'] as int? ?? 0,
         generatedByAi: j['generatedByAi'] as bool? ?? false,
+        seasonId: j['seasonId'] as String?,
       );
   final String id, name, ownerId, ownerName, createdById;
   final DateTime startDate;
   final DateTime? endDate;
   final bool active, isReadOnly, isTemplate, isGlobalTemplate, generatedByAi;
+
+  /// Montado por uma temporada: somente leitura, edita-se na sessão dela.
+  final String? seasonId;
   final List<RoutineView> routines;
 
   /// 0 = resposta antiga, sem o campo: quem calcula usa o nº de rotinas.
@@ -536,6 +544,7 @@ class WorkoutPlanSummary {
     this.endDate,
     this.createdById,
     this.generatedByAi = false,
+    this.seasonId,
   });
   factory WorkoutPlanSummary.fromJson(Json j) => WorkoutPlanSummary(
         id: j['id'] as String,
@@ -555,10 +564,14 @@ class WorkoutPlanSummary {
         endDate: parseInstantOrNull(j['endDate']),
         createdById: j['createdById'] as String?,
         generatedByAi: j['generatedByAi'] as bool? ?? false,
+        seasonId: j['seasonId'] as String?,
       );
   final String id, name, ownerId, ownerName;
   final DateTime startDate;
   final bool active, isReadOnly, isTemplate, isGlobalTemplate, generatedByAi;
+
+  /// Montado por uma temporada: somente leitura, edita-se na sessão dela.
+  final String? seasonId;
   final int routineCount, workoutsPerWeek;
   final String? firstRoutineId;
 

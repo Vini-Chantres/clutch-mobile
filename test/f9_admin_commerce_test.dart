@@ -25,11 +25,10 @@ http.Response ok(Object? data) =>
 
 Map<String, Object?> _profissional({String code = 'professional-10', String name = 'Profissional'}) => {
       'code': code, 'audience': 'professional', 'name': name, 'description': 'Até 10 alunos.',
-      'monthlyPriceCents': 4990, 'isFree': false, 'maxClients': 10, 'maxWorkoutRoutines': null, 'maxDiets': null,
+      'monthlyPriceCents': 4990, 'annualPriceCents': 50898, 'isFree': false, 'maxClients': 10, 'maxWorkoutRoutines': null, 'maxDiets': null,
       'includesAiWorkout': false, 'includesAiDiet': false, 'trialDays': 7, 'active': true, 'subscribers': 3,
       'prices': [
         {'cycle': 'monthly', 'months': 1, 'discountPercent': 0, 'totalPriceCents': 4990},
-        {'cycle': 'semiannual', 'months': 6, 'discountPercent': 6, 'totalPriceCents': 28144},
         {'cycle': 'annual', 'months': 12, 'discountPercent': 15, 'totalPriceCents': 50898},
       ],
     };
@@ -115,7 +114,7 @@ void main() {
     testWidgets('planos mostram preço por ciclo e quem assina', (tester) async {
       await pump(tester, const AdminPlansPage(), (r) async => ok([_profissional()]));
       expect(tester.takeException(), isNull);
-      for (final t in ['Profissional', 'professional-10', '49,90', '281,44', '508,98', '· Até 10 alunos ou pacientes',
+      for (final t in ['Profissional', 'professional-10', '49,90', '508,98', '· Até 10 alunos ou pacientes',
         '· 7 dias de teste no cartão']) {
         expect(find.textContaining(t), findsWidgets, reason: t);
       }
@@ -137,6 +136,8 @@ void main() {
       await tester.enterText(field('Código'), 'professional-20');
       await tester.enterText(field('Nome'), 'Profissional 20');
       await tester.enterText(field('Preço mensal (R\$)'), '69,9');
+      await tester.pump(); // com preço, o anual destrava
+      await tester.enterText(field('Preço anual (R\$)'), '699');
       await tester.enterText(field('Máximo de alunos ou pacientes'), '20');
       await tester.enterText(field('Dias de teste no cartão'), '7');
       await tap(tester, find.text('Salvar'));
@@ -144,6 +145,7 @@ void main() {
       final sent = bodyOf(calls.singleWhere((r) => r.method == 'POST'));
       expect(sent['code'], 'professional-20');
       expect(sent['monthlyPriceCents'], 6990);
+      expect(sent['annualPriceCents'], 69900);
       expect(sent['maxClients'], 20);
       expect(sent['trialDays'], 7);
       expect(sent['maxDiets'], isNull);

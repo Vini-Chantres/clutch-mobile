@@ -357,7 +357,58 @@ void main() {
       await tester.tap(_button('Salvar'));
       await _settle(tester);
       expect(find.text('Informe o nome.'), findsOneWidget);
+      expect(find.text('Informe a parte do corpo.'), findsOneWidget);
+      expect(find.text('Informe o equipamento.'), findsOneWidget);
       expect(calls.where((r) => r.method == 'POST'), isEmpty);
+    });
+
+    Finder campo(String label) => find.descendant(
+      of: find.byWidgetPredicate((w) => w is AppTextField && w.label == label),
+      matching: find.byType(TextField),
+    );
+
+    testWidgets('novo exercício manda parte do corpo e equipamento', (tester) async {
+      final calls = await _pump(
+        tester,
+        (r) => r.method == 'POST' ? _json(_ex('Remada', 'costas', 'barra')) : _json([_ex('Supino', 'peito', 'halter')]),
+        const AdminExercisesPage(),
+      );
+      await tester.tap(_button('Novo exercício'));
+      await _settle(tester);
+      await tester.enterText(campo('Nome'), 'Remada');
+      await tester.enterText(campo('Parte do corpo'), ' costas ');
+      await tester.enterText(campo('Equipamento'), 'barra');
+      await _settle(tester);
+      await tester.tap(_button('Salvar'));
+      await _settle(tester);
+      final body = jsonDecode(calls.singleWhere((r) => r.method == 'POST').body) as Map;
+      expect(body['bodyPart'], 'costas');
+      expect(body['equipment'], 'barra');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('editar vem preenchido e aceita a sugestão do catálogo', (tester) async {
+      final calls = await _pump(
+        tester,
+        (r) => r.method == 'PUT'
+            ? _json(_ex('Agachamento', 'pernas', 'halter'))
+            : _json([_ex('Agachamento', 'pernas', 'barra'), _ex('Supino', 'peito', 'halter')]),
+        const AdminExercisesPage(),
+      );
+      await tester.tap(_chip('Editar').first);
+      await _settle(tester);
+      expect(tester.widget<TextField>(campo('Parte do corpo')).controller!.text, 'pernas');
+      expect(tester.widget<TextField>(campo('Equipamento')).controller!.text, 'barra');
+      await tester.enterText(campo('Equipamento'), 'hal');
+      await _settle(tester);
+      await tester.tap(find.widgetWithText(ListTile, 'halter'));
+      await _settle(tester);
+      await tester.tap(_button('Salvar'));
+      await _settle(tester);
+      final body = jsonDecode(calls.singleWhere((r) => r.method == 'PUT').body) as Map;
+      expect(body['bodyPart'], 'pernas');
+      expect(body['equipment'], 'halter');
+      expect(tester.takeException(), isNull);
     });
   });
 

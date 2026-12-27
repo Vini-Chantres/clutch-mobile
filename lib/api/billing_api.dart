@@ -30,13 +30,17 @@ class BillingApi {
 
   Future<ApiResult<SubscriptionStatus>> cancel() => _api.call('POST', 'api/billing/subscription/cancel', parse: _status);
 
-  // --- Admin: período gratuito (substituiu a concessão de vitalício) ---
+  // --- Admin: plano de outra conta (Embaixador, período gratuito ou gratuito) ---
   Future<ApiResult<LifetimeOverview>> getLifetimeOverview() =>
       _api.call('GET', 'api/admin/billing/lifetime', parse: (d) => LifetimeOverview.fromJson(_m(d)));
 
-  Future<ApiResult<LifetimeGrant>> grantLifetime(String userId, String planCode, int days) =>
+  Future<ApiResult<LifetimeGrant>> grantLifetime(String userId, String planCode, int? days) =>
       _api.call('PUT', 'api/admin/billing/users/$userId/lifetime',
           body: {'planCode': planCode, 'days': days}, parse: (d) => LifetimeGrant.fromJson(_m(d)));
+
+  /// Plano em vigor de outra conta.
+  Future<ApiResult<SubscriptionStatus>> getUserSubscription(String userId) =>
+      _api.call('GET', 'api/admin/billing/users/$userId/subscription', parse: _status);
 
   Future<ApiResult<bool>> revokeLifetime(String userId) =>
       _api.callNoContent('DELETE', 'api/admin/billing/users/$userId/lifetime');

@@ -86,26 +86,42 @@ class _ExerciseForm {
     this.id,
     String name = '',
     String? muscleGroup,
+    String? bodyPart,
+    String? equipment,
     String? description,
     this.existingVideoUrl,
     this.hasImage = false,
     String? trackingType,
   }) : name = TextEditingController(text: name),
        muscleGroup = TextEditingController(text: muscleGroup ?? ''),
+       bodyPart = TextEditingController(text: bodyPart ?? ''),
+       equipment = TextEditingController(text: equipment ?? ''),
        description = TextEditingController(text: description ?? ''),
        trackingType = trackingType ?? ExerciseTracking.weightReps;
 
   String? id;
-  final TextEditingController name, muscleGroup, description;
+  final TextEditingController name, muscleGroup, bodyPart, equipment, description;
+  final bodyPartFocus = FocusNode(), equipmentFocus = FocusNode();
   String? existingVideoUrl;
   bool hasImage;
   PickedFile? imageFile, videoFile;
   String trackingType;
-  bool nameMissing = false;
+
+  /// Erros só aparecem depois da primeira tentativa de salvar.
+  bool submitted = false;
+
+  String? get nameError => name.text.trim().isEmpty ? 'Informe o nome.' : null;
+  String? get bodyPartError => bodyPart.text.trim().isEmpty ? 'Informe a parte do corpo.' : null;
+  String? get equipmentError => equipment.text.trim().isEmpty ? 'Informe o equipamento.' : null;
+  bool get valid => nameError == null && bodyPartError == null && equipmentError == null;
 
   void dispose() {
     name.dispose();
     muscleGroup.dispose();
+    bodyPart.dispose();
+    equipment.dispose();
+    bodyPartFocus.dispose();
+    equipmentFocus.dispose();
     description.dispose();
   }
 }
@@ -194,6 +210,8 @@ class _AdminExercisesPageState extends State<AdminExercisesPage> {
       id: e.id,
       name: e.name,
       muscleGroup: e.muscleGroup,
+      bodyPart: e.bodyPart,
+      equipment: e.equipment,
       description: e.description,
       existingVideoUrl: e.defaultVideoUrl ?? e.videoUrl,
       hasImage: e.capa != null,
@@ -208,12 +226,11 @@ class _AdminExercisesPageState extends State<AdminExercisesPage> {
 
   Future<void> _save() async {
     final form = _form!;
-    if (form.name.text.trim().isEmpty) {
-      setState(() => form.nameMissing = true);
+    if (!form.valid) {
+      setState(() => form.submitted = true);
       return;
     }
     setState(() {
-      form.nameMissing = false;
       _saving = true;
       _error = null;
     });
@@ -223,6 +240,8 @@ class _AdminExercisesPageState extends State<AdminExercisesPage> {
       _blankToNull(form.description.text),
       form.existingVideoUrl,
       form.trackingType,
+      bodyPart: form.bodyPart.text.trim(),
+      equipment: form.equipment.text.trim(),
     );
     final result = form.id == null ? await _api.createExercise(input) : await _api.updateExercise(form.id!, input);
     if (!mounted) return;
@@ -496,6 +515,59 @@ class _AdminExercisesPageState extends State<AdminExercisesPage> {
     );
   }
 
+  /// Texto livre com sugestão do que o catálogo já usa: repetir a grafia existente é o que faz o
+  /// exercício cair no filtro certo.
+  Widget _suggestField(
+    String label,
+    TextEditingController controller,
+    FocusNode focus,
+    List<String> options,
+    String? error,
+  ) => LayoutBuilder(
+    builder: (context, box) => RawAutocomplete<String>(
+      key: ObjectKey(controller),
+      textEditingController: controller,
+      focusNode: focus,
+      optionsBuilder: (value) {
+        final typed = TextKey.fold(value.text.trim());
+        return options.where((o) => TextKey.fold(o).contains(typed) && o != value.text);
+      },
+      fieldViewBuilder: (_, controller, focus, _) => AppTextField(
+        label: label,
+        controller: controller,
+        focusNode: focus,
+        enabled: !_saving,
+        maxLength: 60,
+        error: error,
+      ),
+      optionsViewBuilder: (context, onSelected, found) => Align(
+        alignment: Alignment.topLeft,
+        child: Material(
+          color: context.colors.surface2,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            side: BorderSide(color: context.colors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth, maxHeight: 240),
+            child: ListView(
+              padding: EdgeInsets.zero,
+              shrinkWrap: true,
+              children: [
+                for (final o in found)
+                  ListTile(
+                    title: Text(o, style: TextStyle(color: context.colors.text)),
+                    onTap: () => onSelected(o),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _formCard(_ExerciseForm form) {
     final hint = ExerciseTracking.all.where((t) => t.value == form.trackingType).firstOrNull?.hint ?? '';
     Widget fileHint(PickedFile? file, bool has, String hasText, String limit) => file != null
@@ -519,10 +591,26 @@ class _AdminExercisesPageState extends State<AdminExercisesPage> {
             label: 'Nome',
             controller: form.name,
             enabled: !_saving,
-            error: form.nameMissing ? 'Informe o nome.' : null,
+            error: form.submitted ? form.nameError : null,
           ),
           const SizedBox(height: AppSpace.x2),
           AppTextField(label: 'Grupo muscular', controller: form.muscleGroup, enabled: !_saving),
+          const SizedBox(height: AppSpace.x2),
+          _suggestField(
+            'Parte do corpo',
+            form.bodyPart,
+            form.bodyPartFocus,
+            _distinct((e) => e.bodyPart),
+            form.submitted ? form.bodyPartError : null,
+          ),
+          const SizedBox(height: AppSpace.x2),
+          _suggestField(
+            'Equipamento',
+            form.equipment,
+            form.equipmentFocus,
+            _distinct((e) => e.equipment),
+            form.submitted ? form.equipmentError : null,
+          ),
           const SizedBox(height: AppSpace.x2),
           AppSelect<String>(
             label: 'O que mede',

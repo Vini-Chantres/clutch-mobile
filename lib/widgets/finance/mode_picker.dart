@@ -5,8 +5,8 @@ import '../../theme/tokens.dart';
 import '../buttons.dart';
 import 'finance_ui.dart';
 
-/// `FinanceModePicker.razor`: como o aluno paga — pelo Clutch (PIX no app, baixa automática) ou
-/// por fora (baixa manual). Pelo Clutch só fica liberado depois de ativar o recebimento.
+/// `FinanceModePicker.razor`: como o aluno paga — pelo app (baixa automática) ou
+/// por fora (baixa manual). Pelo app só fica liberado depois de ativar o recebimento.
 class FinanceModePicker extends StatelessWidget {
   const FinanceModePicker({
     super.key,
@@ -37,7 +37,7 @@ class FinanceModePicker extends StatelessWidget {
             ChipButton(
               selected: mode == FinanceMode.clutch,
               onPressed: clutchActive ? () => onChanged(FinanceMode.clutch) : null,
-              child: const Text('Pelo Clutch · PIX'),
+              child: const Text('Pelo app · baixa automática'),
             ),
             ChipButton(
               selected: mode == FinanceMode.outside,
@@ -48,9 +48,9 @@ class FinanceModePicker extends StatelessWidget {
         ),
       ),
       if (!clutchActive)
-        const FinNote('Para cobrar pelo Clutch, ative o recebimento na aba Receber.')
+        const FinNote('Para cobrar pelo app, ative o recebimento na aba Receber.')
       else if (mode == FinanceMode.clutch)
-        const FinNote('O aluno paga por PIX no app e a baixa é automática.'),
+        const FinNote('O aluno paga dentro do Clutch e a baixa sai sozinha.'),
     ],
   );
 }

@@ -14,13 +14,16 @@ import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/feedback.dart';
+import '../../widgets/finance/asaas_seal.dart';
 import '../../widgets/finance/finance_ui.dart';
+import '../../widgets/finance/student_pay.dart';
 import '../links/link_widgets.dart' show feedbackBoxes;
 import '../system_pages.dart';
 
 /// `FinanceMine.razor` (`/financeiro/meu`): lado do aluno. O que deve hoje, com a composição,
 /// como pagar e o histórico. "Por fora": a chave Pix do profissional e "Avisar que paguei".
-/// "Pelo Clutch": PIX gerado aqui; a baixa é automática quando o banco confirma.
+/// Pelo app: PIX ou cartão na conta do profissional no Asaas ([StudentPayView]), ou o PIX antigo
+/// gerado aqui; a baixa é automática.
 class FinanceMinePage extends StatefulWidget {
   const FinanceMinePage({super.key, this.pollEvery = const Duration(seconds: 5)});
 
@@ -37,7 +40,7 @@ class _FinanceMinePageState extends State<FinanceMinePage> {
   String? _selected;
   StudentPix? _pix;
   Timer? _polling;
-  bool _polled = false;
+  bool _polled = false, _paidOnAsaas = false;
   String? _paidMessage;
   final _reported = <String>{};
   String? _copied;
@@ -124,6 +127,15 @@ class _FinanceMinePageState extends State<FinanceMinePage> {
     await _load();
   }
 
+  Future<void> _paidAsaas(StudentPayment p) async {
+    setState(() {
+      _paidMessage = 'Pagamento de ${FinanceText.money(p.totalCents)} confirmado. O recibo está no seu sino.';
+      _paidOnAsaas = true;
+      _selected = null;
+    });
+    await _load();
+  }
+
   Future<void> _copy(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (mounted) setState(() => _copied = text);
@@ -154,6 +166,10 @@ class _FinanceMinePageState extends State<FinanceMinePage> {
         const PageTitle('Financeiro'),
         const SizedBox(height: AppSpace.x2),
         for (final w in feedbackBoxes(_error, _paidMessage)) ...[w, const SizedBox(height: AppSpace.x2)],
+        if (_paidOnAsaas) ...[
+          const AsaasSeal('Pagamento processado pelo Asaas.', support: true),
+          const SizedBox(height: AppSpace.x2),
+        ],
         if (items == null)
           const Skeleton(lines: 4)
         else if (items.isEmpty)
@@ -207,7 +223,7 @@ class _FinanceMinePageState extends State<FinanceMinePage> {
                 [
                   TextSpan(text: o.status == 'atrasada' ? 'venceu ' : 'vence '),
                   TextSpan(text: FinanceText.day(o.dueDate), style: monoInherit),
-                  if (o.paysInApp) const TextSpan(text: ' · PIX pelo app'),
+                  if (o.paysInApp) const TextSpan(text: ' · pelo app'),
                 ],
                 o.paysInApp ? o.toPayCents : o.updatedCents,
                 ChipButton(onPressed: () => _select(o), child: const Text('Pagar esta')),
@@ -301,7 +317,17 @@ class _FinanceMinePageState extends State<FinanceMinePage> {
           );
 
     final List<Widget> pay;
-    if (current.paysInApp) {
+    if (current.paysInApp && item.paysByAsaas) {
+      pay = [
+        StudentPayView(
+          key: ValueKey(current.id),
+          api: _api,
+          chargeId: current.id,
+          onPaid: _paidAsaas,
+          pollEvery: widget.pollEvery,
+        ),
+      ];
+    } else if (current.paysInApp) {
       if (pix != null && pix.chargeId == current.id && !pix.isPaid) {
         final qr = _qrBytes(pix.qrData);
         pay = [
@@ -342,7 +368,7 @@ class _FinanceMinePageState extends State<FinanceMinePage> {
       } else {
         pay = [
           AppButton.primary(label: 'Pagar com PIX', expand: true, onPressed: _busy ? null : () => _payPix(current)),
-          Text('Pagamento seguro pelo Clutch. A baixa é automática.', style: small),
+          Text('A baixa é automática.', style: small),
         ];
       }
     } else if ((item.pixKey ?? '').trim().isNotEmpty) {
@@ -370,7 +396,7 @@ class _FinanceMinePageState extends State<FinanceMinePage> {
         sub,
         const SizedBox(height: AppSpace.x1),
         ...pay,
-        // Pelo Clutch a baixa é automática: não há "Avisar que paguei".
+        // Pelo app a baixa é automática: não há "Avisar que paguei".
         if (!current.paysInApp)
           if (current.reportedPaid || _reported.contains(current.id))
             Text('Você avisou que pagou. $pro confirma e o recibo aparece aqui.', style: small)

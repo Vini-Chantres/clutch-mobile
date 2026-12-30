@@ -123,7 +123,7 @@ class _FinanceCommissionPageState extends State<FinanceCommissionPage> {
         cancelLabel: 'Voltar')) {
       return;
     }
-    await _set(null, 'Comissão removida. Receber pelo Clutch fica indisponível.');
+    await _set(null, 'Comissão removida. Receber pelo app fica indisponível.');
   }
 
   Future<void> _set(double? percent, String message) async {
@@ -176,7 +176,7 @@ class _FinanceCommissionPageState extends State<FinanceCommissionPage> {
         const SizedBox(height: AppSpace.x1),
         const FinNote('Vale para os próximos PIX gerados; os já gerados mantêm a divisão de quando foram criados. '
             'Inclui a taxa do PIX do gateway. Sem comissão definida, nenhum profissional consegue ativar '
-            '"Receber pelo Clutch".'),
+            '"Receber pelo app".'),
         if (current != null) ...[
           const SizedBox(height: AppSpace.x1),
           Text.rich(TextSpan(style: TextStyle(fontSize: 13, color: c.text), children: [
@@ -221,6 +221,19 @@ class _FinanceCommissionPageState extends State<FinanceCommissionPage> {
         AlertBox(_overviewError!)
       else if (o != null) ...[
         _kpis(context, o),
+        if (o.byMethod.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.x2),
+          FinCard(title: 'Pagos pelo Asaas', children: [
+            for (final m in o.byMethod) ...[
+              FinKv('${FinanceText.method(m.method)} (${m.count})', FinanceText.money(m.amountCents), strong: true),
+              FinKv('Comissão', FinanceText.money(m.commissionCents)),
+              FinKv('Taxa', FinanceText.money(m.feeCents)),
+            ],
+            Divider(height: AppSpace.x2, color: c.border),
+            FinKv('Comissão que ainda vai cair', FinanceText.money(o.commissionToReceiveCents)),
+            FinKv('Em contestação', '${o.disputedCount} · ${FinanceText.money(o.disputedCents)}'),
+          ]),
+        ],
         if (o.payoutsToReview.isNotEmpty) ...[
           const SizedBox(height: AppSpace.x2),
           FinCard(

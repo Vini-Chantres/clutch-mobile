@@ -175,7 +175,60 @@ class FinanceApi {
   Future<ApiResult<StudentPix>> pixStatus(String chargeId) =>
       _get('$_base/meu/cobrancas/$chargeId/pix', StudentPix.fromJson);
 
-  // ---------- Receber pelo Clutch ----------
+  Future<ApiResult<PaymentOptions>> paymentOptions(String chargeId) =>
+      _get('$_base/meu/cobrancas/$chargeId/pagamento', PaymentOptions.fromJson);
+
+  /// Gera o PIX ou a página do cartão na conta do profissional no Asaas.
+  Future<ApiResult<StudentPayment>> startPayment(
+    String chargeId, {
+    required FinanceMethod method,
+    required int installments,
+    String? payerName,
+    String? payerTaxId,
+  }) => _send(
+    'POST',
+    '$_base/meu/cobrancas/$chargeId/pagamento',
+    {'method': method.index, 'installments': installments, 'payerName': payerName, 'payerTaxId': payerTaxId},
+    StudentPayment.fromJson,
+    'Não foi possível gerar o pagamento.',
+  );
+
+  Future<ApiResult<StudentPayment>> paymentStatus(String paymentId) =>
+      _get('$_base/meu/pagamentos/$paymentId', StudentPayment.fromJson);
+
+  // ---------- Receber pelo app (conta no Asaas) ----------
+
+  Future<ApiResult<ReceiverAccount>> receiverAccount() =>
+      _get('$_base/conta-de-recebimento', ReceiverAccount.fromJson);
+
+  Future<ApiResult<ReceiverAccount>> openReceiverAccount(OpenReceiverAccountRequest request) => _send(
+    'POST',
+    '$_base/conta-de-recebimento',
+    request.toJson(),
+    ReceiverAccount.fromJson,
+    'Não foi possível enviar o cadastro.',
+  );
+
+  Future<ApiResult<FinancePayout>> withdrawFromAccount(int amountCents) => _send(
+    'POST',
+    '$_base/conta-de-recebimento/saques',
+    {'amountCents': amountCents},
+    FinancePayout.fromJson,
+    'Não foi possível sacar agora.',
+  );
+
+  Future<ApiResult<List<ProfessionalPayment>>> chargePayments(String chargeId) =>
+      _list('$_base/cobrancas/$chargeId/pagamentos', ProfessionalPayment.fromJson);
+
+  Future<ApiResult<ProfessionalPayment>> refundPayment(String paymentId) => _send(
+    'POST',
+    '$_base/pagamentos/$paymentId/estornar',
+    const <String, Object?>{},
+    ProfessionalPayment.fromJson,
+    'Não foi possível estornar agora.',
+  );
+
+  // ---------- Receber pelo Clutch (o jeito antigo) ----------
 
   Future<ApiResult<FinanceReceiver>> receiver() => _get('$_base/receber-pelo-clutch', FinanceReceiver.fromJson);
 

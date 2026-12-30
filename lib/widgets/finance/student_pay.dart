@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/finance_api.dart';
 import '../../app/format.dart';
@@ -18,7 +19,7 @@ import 'finance_ui.dart';
 
 /// `StudentPayView.razor`: o aluno paga a cobrança por PIX ou cartão na conta do profissional no
 /// Asaas. Escolhe a forma, vê o total e acompanha até confirmar. O cartão é digitado na página do
-/// Asaas, no navegador. Use uma [Key] com o id da cobrança.
+/// Asaas, aberta por cima do app. Use uma [Key] com o id da cobrança.
 class StudentPayView extends StatefulWidget {
   const StudentPayView({
     super.key,
@@ -41,7 +42,7 @@ class _StudentPayViewState extends State<StudentPayView> {
   PaymentOptions? _options;
   StudentPayment? _payment;
   Timer? _polling;
-  bool _asking = false;
+  bool _asking = false, _cardOpen = false;
   FinanceMethod _method = FinanceMethod.pix;
   int _installments = 1;
   final _taxId = TextEditingController(), _name = TextEditingController();
@@ -123,7 +124,10 @@ class _StudentPayViewState extends State<StudentPayView> {
   void _show(StudentPayment p) {
     _polling?.cancel();
     _copied = false;
-    if (p.isPaid) return widget.onPaid(p);
+    if (p.isPaid) {
+      _paid(p);
+      return;
+    }
     setState(() {
       _payment = p.isOver ? null : p;
       _choosing = false;
@@ -143,7 +147,7 @@ class _StudentPayViewState extends State<StudentPayView> {
       if (!mounted || !timer.isActive || s == null) return;
       if (s.isPaid) {
         timer.cancel();
-        widget.onPaid(s);
+        _paid(s);
       } else if (s.isOver) {
         timer.cancel();
         setState(() {
@@ -156,6 +160,27 @@ class _StudentPayViewState extends State<StudentPayView> {
       }
     });
     _polling = timer;
+  }
+
+  /// Página do Asaas por cima do app, no navegador do sistema: o app não enxerga o cartão.
+  Future<void> _openCard(String url) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(Uri.parse(url), mode: LaunchMode.inAppBrowserView);
+    } on PlatformException {
+      // sem navegador: cai no aviso
+    }
+    if (opened) {
+      _cardOpen = true;
+    } else if (mounted) {
+      setState(() => _error = 'Não foi possível abrir a página do Asaas. Tente novamente.');
+    }
+  }
+
+  /// Fecha a página do cartão onde o sistema deixa (iPhone). No Android ela é do navegador, e quem fecha é o aluno.
+  Future<void> _paid(StudentPayment p) async {
+    widget.onPaid(p);
+    if (_cardOpen && await supportsCloseForLaunchMode(LaunchMode.inAppBrowserView)) await closeInAppWebView();
   }
 
   Future<void> _copy(String text) async {
@@ -339,7 +364,9 @@ class _StudentPayViewState extends State<StudentPayView> {
           ),
         ),
       ] else ...[
-        const FinNote('Digite o cartão na página do Asaas, que abre no navegador. Depois volte aqui.'),
+        const FinNote(
+          'Digite o cartão na página do Asaas, que abre por cima do app. Depois feche a página para voltar aqui.',
+        ),
         FinKv(
           p.installments == 1
               ? 'Cartão à vista'
@@ -347,7 +374,7 @@ class _StudentPayViewState extends State<StudentPayView> {
           FinanceText.money(p.totalCents),
         ),
         if (Uri.tryParse(p.url ?? '')?.scheme == 'https')
-          AppButton.primary(label: 'Digitar o cartão', expand: true, onPressed: () => openHttps(p.url)),
+          AppButton.primary(label: 'Digitar o cartão', expand: true, onPressed: () => _openCard(p.url!)),
         Text('Aguardando a confirmação. Ela aparece aqui sozinha.', style: small),
       ],
       if (p.status != ChargePaymentStatus.analyzing)

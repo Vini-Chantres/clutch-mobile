@@ -891,6 +891,8 @@ class ProfessionalPayment {
     this.disputeDeadline,
     this.paidAt,
     required this.canRefund,
+    this.feeCents = 0,
+    this.commissionCents = 0,
   });
 
   factory ProfessionalPayment.fromJson(Json j) => ProfessionalPayment(
@@ -904,11 +906,13 @@ class ProfessionalPayment {
     disputeDeadline: parseDateOnly(j['disputeDeadline']),
     paidAt: j['paidAt'] == null ? null : parseInstant(j['paidAt']),
     canRefund: j['canRefund'] as bool,
+    feeCents: j['feeCents'] as int? ?? 0,
+    commissionCents: j['commissionCents'] as int? ?? 0,
   );
 
   final String id;
   final FinanceMethod method;
-  final int installments, receivedInstallments, totalCents, professionalCents;
+  final int installments, receivedInstallments, totalCents, professionalCents, feeCents, commissionCents;
   final ChargePaymentStatus status;
   final DateTime? disputeDeadline, paidAt;
   final bool canRefund;

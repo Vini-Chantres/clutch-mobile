@@ -148,6 +148,8 @@ Map<String, Object?> _asaasReceived(String id, int status, {bool refund = false}
   'receivedInstallments': 1,
   'totalCents': 20104,
   'professionalCents': 17000,
+  'feeCents': 751,
+  'commissionCents': 2353,
   'status': status,
   'disputeDeadline': status == 5 ? '2027-01-07' : null,
   'paidAt': '2026-12-30T12:00:00Z',
@@ -1092,6 +1094,8 @@ void main() {
         ),
       );
       expect(find.textContaining('07/01', findRichText: true), findsOneWidget);
+      expect(find.text('R\$ 7,51'), findsNWidgets(2));
+      expect(find.text('R\$ 23,53'), findsNWidgets(2));
       await tap(tester, _button('Estornar'));
       await tap(tester, _button('Estornar').last);
       expect(calls.single.url.path, '/api/financeiro/pagamentos/a/estornar');

@@ -197,7 +197,7 @@ class _ReceiverAccountViewState extends State<ReceiverAccountView> {
         const FinNote('Você recebe em uma conta no seu nome, aberta no Asaas. A baixa é automática.'),
         Column(
           children: [
-            _line('Comissão do Clutch', TextSpan(text: _percent, style: monoInherit)),
+            _line('Desconto por pagamento', TextSpan(text: _percent, style: monoInherit)),
             _line('PIX', const TextSpan(text: 'cai na hora')),
             _line(
               'Cartão',
@@ -211,6 +211,10 @@ class _ReceiverAccountViewState extends State<ReceiverAccountView> {
             ),
             _line('Cobrança mínima', const TextSpan(text: 'R\$ 50,00', style: monoInherit)),
           ],
+        ),
+        Text(
+          'O desconto já inclui a tarifa do Asaas e a taxa de serviço do Clutch. Cada pagamento mostra as duas separadas.',
+          style: TextStyle(fontSize: 13, color: context.colors.textMuted, height: 1.4),
         ),
         AppButton.primary(label: 'Abrir minha conta', expand: true, onPressed: () => setState(() => _form = true)),
         const AsaasSeal('Conta e pagamentos são serviços do Asaas.'),
@@ -376,13 +380,16 @@ class _ReceiverAccountViewState extends State<ReceiverAccountView> {
           TextSpan(
             style: style,
             children: [
-              const TextSpan(text: '• O Clutch fica com '),
+              const TextSpan(text: '• De cada pagamento são descontados '),
               TextSpan(text: _percent, style: monoInherit),
-              const TextSpan(text: ' de cada pagamento, pelo uso da plataforma.'),
+              const TextSpan(
+                text: ' do valor cobrado. Desse desconto sai a tarifa do Asaas, pelo processamento do pagamento; o restante é a taxa de serviço do Clutch, pelo uso da plataforma.',
+              ),
             ],
           ),
         ),
         for (final t in const [
+          'No cartão parcelado, o aluno paga um acréscimo, que cobre a tarifa maior do Asaas.',
           'Quem vende o serviço é você: estornos e contestações de cartão saem da sua conta.',
           'Se um cartão for contestado depois do saque, a sua conta pode ficar negativa até novos recebimentos cobrirem.',
           'O saque vai sempre para a chave PIX do seu próprio CPF ou CNPJ.',

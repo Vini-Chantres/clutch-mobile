@@ -91,6 +91,8 @@ class _ChargePaymentsViewState extends State<ChargePaymentsView> {
           ],
         ),
         FinKv(p.paidAt == null ? 'Aluno paga' : 'Aluno pagou', FinanceText.money(p.totalCents)),
+        FinKv('Tarifa do Asaas', FinanceText.money(p.feeCents)),
+        FinKv('Taxa de serviço do Clutch', FinanceText.money(p.commissionCents)),
         FinKv('Sua parte', FinanceText.money(p.professionalCents)),
         if (p.paidAt != null && p.status != ChargePaymentStatus.refunded)
           p.status == ChargePaymentStatus.received

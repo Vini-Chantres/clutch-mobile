@@ -13,13 +13,17 @@ import 'package:clutch/pages/finance/finance_mine_page.dart';
 import 'package:clutch/pages/finance/finance_page.dart';
 import 'package:clutch/theme/app_theme.dart';
 import 'package:clutch/widgets/buttons.dart';
+import 'package:clutch/widgets/finance/charge_payments.dart';
 import 'package:clutch/widgets/finance/charge_sheet.dart';
 import 'package:clutch/widgets/finance/charges_view.dart';
 import 'package:clutch/widgets/finance/mode_picker.dart';
 import 'package:clutch/widgets/finance/new_charge.dart';
 import 'package:clutch/widgets/finance/pay_sheet.dart';
+import 'package:clutch/widgets/finance/receiver_account_view.dart';
 import 'package:clutch/widgets/finance/receiver_view.dart';
 import 'package:clutch/widgets/finance/regua_view.dart';
+import 'package:clutch/widgets/finance/student_pay.dart';
+import 'package:clutch/widgets/form.dart';
 import 'package:clutch/widgets/side_drawer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -99,6 +103,57 @@ Map<String, Object?> _mine(List<Map<String, Object?>> charges, {Map<String, Obje
   'pixKey': 'chave@pix',
   'plan': plan,
   'charges': charges,
+};
+
+Map<String, Object?> _account(int? status, {int? balance, String? documents}) => {
+  'available': true,
+  'commissionPercent': 15,
+  'status': status,
+  'readyToCharge': status == 4,
+  'name': null,
+  'taxIdMasked': status == null ? null : '***.444.777-**',
+  'documentsUrl': documents,
+  'balanceCents': balance,
+  'payouts': const <Object?>[],
+};
+
+Map<String, Object?> _asaasPayment(int method, int status, {String? qr}) => {
+  'id': 'pg',
+  'method': method,
+  'installments': method == 1 ? 3 : 1,
+  'totalCents': method == 1 ? 20104 : 20000,
+  'extraCents': method == 1 ? 104 : 0,
+  'status': status,
+  'url': 'https://sandbox.asaas.com/i/abc',
+  'pixCode': method == 0 ? '00020126580014br.gov.bcb.pix0136' : null,
+  'pixQrBase64': qr,
+  'expiresAt': '2026-12-30T18:00:00Z',
+};
+
+Map<String, Object?> _payOptions({Map<String, Object?>? current}) => {
+  'priceCents': 20000,
+  'needsTaxId': true,
+  'options': [
+    {'method': 0, 'installments': 1, 'installmentCents': 20000, 'totalCents': 20000, 'extraCents': 0},
+    {'method': 1, 'installments': 1, 'installmentCents': 20000, 'totalCents': 20000, 'extraCents': 0},
+    {'method': 1, 'installments': 3, 'installmentCents': 6701, 'totalCents': 20104, 'extraCents': 104},
+  ],
+  'current': current,
+};
+
+Map<String, Object?> _asaasReceived(String id, int status, {bool refund = false}) => {
+  'id': id,
+  'method': 1,
+  'installments': 3,
+  'receivedInstallments': 1,
+  'totalCents': 20104,
+  'professionalCents': 17000,
+  'feeCents': 751,
+  'commissionCents': 2353,
+  'status': status,
+  'disputeDeadline': status == 5 ? '2027-01-07' : null,
+  'paidAt': '2026-12-30T12:00:00Z',
+  'canRefund': refund,
 };
 
 T _parse<T>(Map<String, Object?> j, T Function(Map<String, dynamic>) f) =>
@@ -223,7 +278,7 @@ void main() {
       }, Charge.fromJson);
       expect(c.mode, FinanceMode.clutch);
       expect(c.method, FinanceMethod.cash);
-      expect(FinanceText.howPays(c.mode, c.method), 'Clutch · Dinheiro');
+      expect(FinanceText.howPays(c.mode, c.method), 'Pelo app');
       final req = CreateChargeRequest(
         's',
         'x',
@@ -784,7 +839,7 @@ void main() {
         ('Cobranças', 'Mensalidades e avulsos de todos os alunos'),
         ('Planos', 'O que você vende e quem assina cada plano'),
         ('Régua', 'O que sai sozinho antes e depois do vencimento'),
-        ('Receber', 'PIX no app, baixa automática e saque para a sua conta'),
+        ('Receber', 'Pagamento no app, baixa automática e saque para o seu banco'),
       ]) {
         await tester.tap(find.text(label).last);
         await tester.pumpAndSettle();
@@ -856,6 +911,195 @@ void main() {
       expect(find.textContaining('ative o recebimento na aba Receber'), findsOneWidget);
       expect(chips[2].onPressed, isNotNull);
       expect(chips[2].selected, isTrue);
+    });
+  });
+
+  group('conta no Asaas', () {
+    Future<void> tap(WidgetTester tester, Finder f) async {
+      await tester.pump(const Duration(milliseconds: 300)); // a rolagem do campo focado termina
+      await tester.ensureVisible(f);
+      await tester.pump();
+      await tester.tap(f);
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Finder field(String label) =>
+        find.descendant(of: find.widgetWithText(AppTextField, label), matching: find.byType(TextField));
+
+    testWidgets('cadastro exige o aceite e manda só o que vale para CNPJ', (tester) async {
+      ReceiverAccount? changed;
+      final (calls, _) = await _pump(
+        tester,
+        (r) => r.url.host == 'api.test' ? _ok(_account(1)) : http.Response('', 500),
+        (a) => _scroll(
+          ReceiverAccountView(
+            api: a,
+            account: _parse(_account(null), ReceiverAccount.fromJson),
+            onChanged: (x) => changed = x,
+            onMessage: (_) {},
+          ),
+        ),
+      );
+      expect(find.text('15%', findRichText: true), findsOneWidget);
+      await tap(tester, _button('Abrir minha conta'));
+      expect(find.text('Data de nascimento'), findsOneWidget);
+      await tester.enterText(field('CPF ou CNPJ'), '12.345.678/0001-95');
+      await tester.pump();
+      expect(find.text('Data de nascimento'), findsNothing);
+      expect(find.text('Tipo de empresa'), findsOneWidget);
+      await tester.enterText(field('Faturamento mensal'), '5.000,00');
+      await tap(tester, find.text('Ler as condições de recebimento'));
+      expect(find.textContaining('ASAAS GESTÃO FINANCEIRA INSTITUIÇÃO DE PAGAMENTOS S.A.'), findsOneWidget);
+
+      await tap(tester, _button('Abrir conta'));
+      expect(find.textContaining('aceite as condições'), findsOneWidget);
+      expect(calls.where((c) => c.method == 'POST'), isEmpty);
+
+      await tap(tester, find.byType(Checkbox));
+      await tap(tester, _button('Abrir conta'));
+      final body = jsonDecode(calls.singleWhere((c) => c.method == 'POST').body) as Map<String, dynamic>;
+      expect(body['monthlyIncomeCents'], 500000);
+      expect(body['birthDate'], isNull);
+      expect(body['acceptTerms'], isTrue);
+      expect(changed!.status, ReceiverAccountStatus.underReview);
+    });
+
+    testWidgets('link de documentos só com https; saldo negativo não saca', (tester) async {
+      Widget view(FinanceApi a, Map<String, Object?> j) => ReceiverAccountView(
+        api: a,
+        account: _parse(j, ReceiverAccount.fromJson),
+        onChanged: (_) {},
+        onMessage: (_) {},
+      );
+      await _pump(
+        tester,
+        (r) => _ok(null),
+        (a) => _scroll(
+          Column(
+            children: [
+              view(a, _account(2, documents: 'https://asaas.com/x')),
+              view(a, _account(2, documents: 'javascript:alert(1)')),
+              view(a, _account(4, balance: -3000)),
+            ],
+          ),
+        ),
+      );
+      expect(_button('Enviar no Asaas'), findsOneWidget);
+      expect(find.textContaining('conta negativa'), findsOneWidget);
+      expect(tester.widget<AppButton>(_button('Sacar')).onPressed, isNull);
+    });
+
+    testWidgets('saque pede confirmação e vai em centavos', (tester) async {
+      final (calls, _) = await _pump(
+        tester,
+        (r) => r.url.path.endsWith('/saques')
+            ? _ok({
+                'id': 'w', 'amountCents': 51000, 'feeCents': null, 'status': 0, 'receiptUrl': null, //
+                'createdAt': '2026-12-30T12:00:00Z',
+              })
+            : _ok(_account(4, balance: 0)),
+        (a) => _scroll(
+          ReceiverAccountView(
+            api: a,
+            account: _parse(_account(4, balance: 51000), ReceiverAccount.fromJson),
+            onChanged: (_) {},
+            onMessage: (_) {},
+          ),
+        ),
+      );
+      await tap(tester, _button('Sacar'));
+      expect(calls, isEmpty);
+      await tap(tester, _button('Sacar').last);
+      expect(jsonDecode(calls.first.body), {'amountCents': 51000});
+    });
+
+    testWidgets('aluno vê o total do cartão, informa o CPF e recebe a confirmação', (tester) async {
+      var status = 1;
+      StudentPayment? paid;
+      final (calls, _) = await _pump(
+        tester,
+        (r) => r.method == 'POST'
+            ? _ok(_asaasPayment(1, 1))
+            : r.url.path.contains('/pagamentos/')
+            ? _ok(_asaasPayment(1, status))
+            : _ok(_payOptions()),
+        (a) => _scroll(StudentPayView(api: a, chargeId: 'c1', onPaid: (p) => paid = p)),
+      );
+      await tap(tester, find.text('Cartão'));
+      await tap(tester, find.byType(DropdownButton<int>));
+      await tap(tester, find.text('3x de R\$ 67,01').last);
+      expect(find.text('R\$ 201,04'), findsOneWidget);
+      expect(find.text('R\$ 1,04'), findsOneWidget);
+      expect(find.textContaining('sem juros'), findsNothing);
+
+      await tap(tester, _button('Continuar para o cartão'));
+      expect(find.text('Informe o CPF de quem vai pagar.'), findsOneWidget);
+      await tester.enterText(field('CPF de quem vai pagar'), '111.444.777-35');
+      await tap(tester, _button('Continuar para o cartão'));
+      expect(jsonDecode(calls.singleWhere((c) => c.method == 'POST').body), {
+        'method': 1, 'installments': 3, 'payerName': null, 'payerTaxId': '111.444.777-35', //
+      });
+      expect(_button('Digitar o cartão'), findsOneWidget);
+
+      status = 3;
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(paid?.isPaid, isTrue);
+    });
+
+    testWidgets('cartão em análise não troca de forma', (tester) async {
+      await _pump(
+        tester,
+        (r) => _ok(_payOptions(current: _asaasPayment(1, 2))),
+        (a) => _scroll(StudentPayView(api: a, chargeId: 'c1', onPaid: (_) {})),
+      );
+      expect(find.textContaining('em análise'), findsOneWidget);
+      expect(_button('Pagar de outro jeito'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('a tela do aluno segue onde o profissional recebe', (tester) async {
+      await _pump(
+        tester,
+        (r) => r.url.path.endsWith('/meu')
+            ? _ok([
+                {
+                  ..._mine([_studentCharge('c1', 'Mensal', '2026-11-01', 5, 'breve', mode: 1)]),
+                  'paysByAsaas': true,
+                },
+              ])
+            : _ok(_payOptions()),
+        (_) => const FinanceMinePage(),
+      );
+      expect(_button('Gerar PIX'), findsOneWidget);
+      expect(_button('Pagar com PIX'), findsNothing);
+    });
+
+    testWidgets('profissional estorna e vê a contestação', (tester) async {
+      String? message;
+      final (calls, _) = await _pump(
+        tester,
+        (r) => _ok(_asaasReceived('a', 6)),
+        (a) => _scroll(
+          ChargePaymentsView(
+            api: a,
+            payments: [
+              _parse(_asaasReceived('a', 3, refund: true), ProfessionalPayment.fromJson),
+              _parse(_asaasReceived('b', 5), ProfessionalPayment.fromJson),
+            ],
+            onRefunded: (m) => message = m,
+          ),
+        ),
+      );
+      expect(find.textContaining('07/01', findRichText: true), findsOneWidget);
+      expect(find.text('R\$ 7,51'), findsNWidgets(2));
+      expect(find.text('R\$ 23,53'), findsNWidgets(2));
+      await tap(tester, _button('Estornar'));
+      await tap(tester, _button('Estornar').last);
+      expect(calls.single.url.path, '/api/financeiro/pagamentos/a/estornar');
+      expect(message, 'Pagamento devolvido ao aluno.');
     });
   });
 }

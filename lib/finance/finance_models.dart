@@ -689,7 +689,14 @@ class StudentCharge {
 }
 
 class StudentFinance {
-  const StudentFinance(this.professionalId, this.professionalName, this.pixKey, this.plan, this.charges);
+  const StudentFinance(
+    this.professionalId,
+    this.professionalName,
+    this.pixKey,
+    this.plan,
+    this.charges, {
+    this.paysByAsaas = false,
+  });
 
   factory StudentFinance.fromJson(Json j) => StudentFinance(
     j['professionalId'] as String,
@@ -697,15 +704,221 @@ class StudentFinance {
     j['pixKey'] as String?,
     j['plan'] == null ? null : StudentFinancePlan.fromJson(j['plan'] as Json),
     jsonList(j['charges'], StudentCharge.fromJson),
+    paysByAsaas: j['paysByAsaas'] as bool? ?? false,
   );
 
   final String professionalId, professionalName;
+
+  /// O profissional recebe pela conta dele no Asaas: PIX ou cartão, em vez do PIX antigo.
+  final bool paysByAsaas;
   final String? pixKey;
   final StudentFinancePlan? plan;
   final List<StudentCharge> charges;
 }
 
-// ---------- Receber pelo Clutch (PIX com split) ----------
+// ---------- Receber pelo app (conta do profissional no Asaas) ----------
+
+enum ReceiverAccountStatus { opening, underReview, missingDocuments, rejected, approved, blockedByCentralBank, closed }
+
+enum ReceiverCompanyType { mei, limited, individual, association }
+
+enum ChargePaymentStatus { creating, open, analyzing, paid, received, disputed, refunded, canceled }
+
+/// [status] nulo = sem cadastro. Saldo nulo = conta não aprovada ou o Asaas não respondeu.
+class ReceiverAccount {
+  const ReceiverAccount({
+    required this.available,
+    this.commissionPercent,
+    this.status,
+    this.readyToCharge = false,
+    this.taxIdMasked,
+    this.documentsUrl,
+    this.balanceCents,
+    this.payouts = const [],
+  });
+
+  factory ReceiverAccount.fromJson(Json j) => ReceiverAccount(
+    available: j['available'] as bool,
+    commissionPercent: _decOrNull(j['commissionPercent']),
+    status: _enumOrNull(ReceiverAccountStatus.values, j['status']),
+    readyToCharge: j['readyToCharge'] as bool,
+    taxIdMasked: j['taxIdMasked'] as String?,
+    documentsUrl: j['documentsUrl'] as String?,
+    balanceCents: j['balanceCents'] as int?,
+    payouts: jsonList(j['payouts'], FinancePayout.fromJson),
+  );
+
+  final bool available, readyToCharge;
+  final double? commissionPercent;
+  final ReceiverAccountStatus? status;
+  final String? taxIdMasked, documentsUrl;
+  final int? balanceCents;
+  final List<FinancePayout> payouts;
+}
+
+class OpenReceiverAccountRequest {
+  const OpenReceiverAccountRequest({
+    required this.name,
+    required this.taxId,
+    this.birthDate,
+    this.companyType,
+    required this.monthlyIncomeCents,
+    required this.mobilePhone,
+    required this.postalCode,
+    required this.address,
+    required this.addressNumber,
+    this.complement,
+    required this.province,
+    required this.acceptTerms,
+  });
+
+  final String name, taxId, mobilePhone, postalCode, address, addressNumber, province;
+  final String? complement;
+  final DateTime? birthDate;
+  final ReceiverCompanyType? companyType;
+  final int monthlyIncomeCents;
+  final bool acceptTerms;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'taxId': taxId,
+    'birthDate': birthDate == null ? null : formatDateOnly(birthDate!),
+    'companyType': companyType?.index,
+    'monthlyIncomeCents': monthlyIncomeCents,
+    'mobilePhone': mobilePhone,
+    'postalCode': postalCode,
+    'address': address,
+    'addressNumber': addressNumber,
+    'complement': complement,
+    'province': province,
+    'acceptTerms': acceptTerms,
+  };
+}
+
+class PaymentOption {
+  const PaymentOption(this.method, this.installments, this.installmentCents, this.totalCents, this.extraCents);
+
+  factory PaymentOption.fromJson(Json j) => PaymentOption(
+    _enum(FinanceMethod.values, j['method']),
+    j['installments'] as int,
+    j['installmentCents'] as int,
+    j['totalCents'] as int,
+    j['extraCents'] as int,
+  );
+
+  final FinanceMethod method;
+  final int installments, installmentCents, totalCents, extraCents;
+}
+
+class PaymentOptions {
+  const PaymentOptions(this.priceCents, this.needsTaxId, this.options, this.current);
+
+  factory PaymentOptions.fromJson(Json j) => PaymentOptions(
+    j['priceCents'] as int,
+    j['needsTaxId'] as bool,
+    jsonList(j['options'], PaymentOption.fromJson),
+    j['current'] == null ? null : StudentPayment.fromJson(j['current'] as Json),
+  );
+
+  final int priceCents;
+  final bool needsTaxId;
+  final List<PaymentOption> options;
+  final StudentPayment? current;
+}
+
+class StudentPayment {
+  const StudentPayment({
+    required this.id,
+    required this.method,
+    required this.installments,
+    required this.totalCents,
+    required this.status,
+    this.url,
+    this.pixCode,
+    this.pixQrBase64,
+    required this.expiresAt,
+  });
+
+  factory StudentPayment.fromJson(Json j) => StudentPayment(
+    id: j['id'] as String,
+    method: _enum(FinanceMethod.values, j['method']),
+    installments: j['installments'] as int,
+    totalCents: j['totalCents'] as int,
+    status: _enum(ChargePaymentStatus.values, j['status']),
+    url: j['url'] as String?,
+    pixCode: j['pixCode'] as String?,
+    pixQrBase64: j['pixQrBase64'] as String?,
+    expiresAt: parseInstant(j['expiresAt']),
+  );
+
+  final String id;
+  final FinanceMethod method;
+  final int installments, totalCents;
+  final ChargePaymentStatus status;
+  final String? url, pixCode, pixQrBase64;
+  final DateTime expiresAt;
+
+  bool get isPaid => const [
+    ChargePaymentStatus.paid,
+    ChargePaymentStatus.received,
+    ChargePaymentStatus.disputed,
+  ].contains(status);
+  bool get isOver => status == ChargePaymentStatus.refunded || status == ChargePaymentStatus.canceled;
+
+  /// Mantém o QR na tela se uma consulta voltar sem ele.
+  StudentPayment keepingPixOf(StudentPayment? old) => StudentPayment(
+    id: id,
+    method: method,
+    installments: installments,
+    totalCents: totalCents,
+    status: status,
+    url: url,
+    pixCode: pixCode ?? old?.pixCode,
+    pixQrBase64: pixQrBase64 ?? old?.pixQrBase64,
+    expiresAt: expiresAt,
+  );
+}
+
+class ProfessionalPayment {
+  const ProfessionalPayment({
+    required this.id,
+    required this.method,
+    required this.installments,
+    required this.receivedInstallments,
+    required this.totalCents,
+    required this.professionalCents,
+    required this.status,
+    this.disputeDeadline,
+    this.paidAt,
+    required this.canRefund,
+    this.feeCents = 0,
+    this.commissionCents = 0,
+  });
+
+  factory ProfessionalPayment.fromJson(Json j) => ProfessionalPayment(
+    id: j['id'] as String,
+    method: _enum(FinanceMethod.values, j['method']),
+    installments: j['installments'] as int,
+    receivedInstallments: j['receivedInstallments'] as int,
+    totalCents: j['totalCents'] as int,
+    professionalCents: j['professionalCents'] as int,
+    status: _enum(ChargePaymentStatus.values, j['status']),
+    disputeDeadline: parseDateOnly(j['disputeDeadline']),
+    paidAt: j['paidAt'] == null ? null : parseInstant(j['paidAt']),
+    canRefund: j['canRefund'] as bool,
+    feeCents: j['feeCents'] as int? ?? 0,
+    commissionCents: j['commissionCents'] as int? ?? 0,
+  );
+
+  final String id;
+  final FinanceMethod method;
+  final int installments, receivedInstallments, totalCents, professionalCents, feeCents, commissionCents;
+  final ChargePaymentStatus status;
+  final DateTime? disputeDeadline, paidAt;
+  final bool canRefund;
+}
+
+// ---------- Receber pelo Clutch (PIX com split, o jeito antigo) ----------
 
 class FinancePayout {
   const FinancePayout(this.id, this.amountCents, this.feeCents, this.status, this.receiptUrl, this.createdAt);
@@ -860,6 +1073,10 @@ class ClutchOverview {
     this.debtCents = 0,
     this.professionals = const [],
     this.payoutsToReview = const [],
+    this.byMethod = const [],
+    this.commissionToReceiveCents = 0,
+    this.disputedCount = 0,
+    this.disputedCents = 0,
   });
 
   factory ClutchOverview.fromJson(Json j) => ClutchOverview(
@@ -876,14 +1093,35 @@ class ClutchOverview {
     debtCents: j['debtCents'] as int,
     professionals: jsonList(j['professionals'], ClutchProfessionalRow.fromJson),
     payoutsToReview: jsonList(j['payoutsToReview'], ClutchPayoutReview.fromJson),
+    byMethod: j['byMethod'] == null ? const [] : jsonList(j['byMethod'], ClutchMethodRow.fromJson),
+    commissionToReceiveCents: j['commissionToReceiveCents'] as int? ?? 0,
+    disputedCount: j['disputedCount'] as int? ?? 0,
+    disputedCents: j['disputedCents'] as int? ?? 0,
   );
 
   final double? commissionPercent;
   final DateTime from, to;
   final int paidCount, paidCents, commissionCents, professionalCents, reversedCount, reversedCents;
-  final int activeReceivers, debtCents;
+  final int activeReceivers, debtCents, commissionToReceiveCents, disputedCount, disputedCents;
+  final List<ClutchMethodRow> byMethod;
   final List<ClutchProfessionalRow> professionals;
   final List<ClutchPayoutReview> payoutsToReview;
+}
+
+/// Pagos pelo Asaas no período, por forma. A comissão já vem sem a taxa.
+class ClutchMethodRow {
+  const ClutchMethodRow(this.method, this.count, this.amountCents, this.commissionCents, this.feeCents);
+
+  factory ClutchMethodRow.fromJson(Json j) => ClutchMethodRow(
+    _enum(FinanceMethod.values, j['method']),
+    j['count'] as int,
+    j['amountCents'] as int,
+    j['commissionCents'] as int,
+    j['feeCents'] as int,
+  );
+
+  final FinanceMethod method;
+  final int count, amountCents, commissionCents, feeCents;
 }
 
 /// Quantas cobranças cada chip tem (sem a busca).
@@ -1017,7 +1255,7 @@ abstract final class FinanceText {
   };
 
   static String howPays(FinanceMode mode, FinanceMethod m) =>
-      '${mode == FinanceMode.clutch ? 'Clutch · ' : 'Por fora · '}${method(m)}';
+      mode == FinanceMode.clutch ? 'Pelo app' : 'Por fora · ${method(m)}';
 
   /// Dias entre duas datas (só o dia, sem horário de verão no meio).
   static int daysBetween(DateTime from, DateTime to) =>

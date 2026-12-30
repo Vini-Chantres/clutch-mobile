@@ -35,7 +35,7 @@ def blocks(src):
     body = src[src.index("<h1>"):]
     # Parser simples por tags de bloco; <ul> aninhado vira nível 2.
     result, depth = [], 0
-    pattern = re.compile(r"<(h1|h2|p|ul|/ul|li)(\s[^>]*)?>", re.S)
+    pattern = re.compile(r"<(h1|h2|p|ul|/ul|li|AsaasSeal)(\s[^>]*)?>", re.S)
     pos = 0
     while True:
         m = pattern.search(body, pos)
@@ -45,6 +45,9 @@ def blocks(src):
         pos = m.end()
         if tag == "ul":
             depth += 1
+            continue
+        if tag == "AsaasSeal":
+            result.append(("seal", 0, re.search(r'Text="([^"]*)"', m.group(2)).group(1)))
             continue
         if tag == "/ul":
             depth -= 1

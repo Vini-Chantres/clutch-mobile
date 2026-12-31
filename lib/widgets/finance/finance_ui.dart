@@ -278,7 +278,7 @@ class FinSwitchRow extends StatelessWidget {
   );
 }
 
-/// Campo de data (`<input type="date">`) com limites.
+/// Campo de data (`<input type="date">`) com limites. Sem valor, abre escolhendo o ano.
 class FinDateField extends StatelessWidget {
   const FinDateField({
     super.key,
@@ -289,7 +289,7 @@ class FinDateField extends StatelessWidget {
     this.last,
   });
   final String label;
-  final DateTime value;
+  final DateTime? value;
   final ValueChanged<DateTime> onChanged;
   final DateTime? first, last;
 
@@ -312,12 +312,19 @@ class FinDateField extends StatelessWidget {
             onTap: () async {
               final lo = first ?? DateTime(2000);
               final hi = last ?? DateTime(2100);
-              final init = value.isBefore(lo)
+              final v = value ?? hi;
+              final init = v.isBefore(lo)
                   ? lo
-                  : value.isAfter(hi)
+                  : v.isAfter(hi)
                   ? hi
-                  : value;
-              final picked = await showDatePicker(context: context, initialDate: init, firstDate: lo, lastDate: hi);
+                  : v;
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: init,
+                firstDate: lo,
+                lastDate: hi,
+                initialDatePickerMode: value == null ? DatePickerMode.year : DatePickerMode.day,
+              );
               if (picked != null) onChanged(DateTime(picked.year, picked.month, picked.day));
             },
             child: Container(
@@ -330,7 +337,12 @@ class FinDateField extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Expanded(child: Text(fmtDate(value), style: mono(context, size: 15))),
+                  Expanded(
+                    child: Text(
+                      value == null ? 'dd/mm/aaaa' : fmtDate(value!),
+                      style: mono(context, size: 15, color: value == null ? c.textFaint : null),
+                    ),
+                  ),
                   AppIcon('calendar', size: 18, color: c.textMuted),
                 ],
               ),
@@ -340,6 +352,101 @@ class FinDateField extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Uma linha da lista de saques.
+class FinPayoutRow extends StatelessWidget {
+  const FinPayoutRow(this.p, {super.key});
+  final FinancePayout p;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final (label, bg, fg) = switch (p.status) {
+      FinancePayoutStatus.completed => ('Concluído', c.successBg, c.successText),
+      FinancePayoutStatus.failed => ('Falhou', c.dangerBg, c.dangerText),
+      FinancePayoutStatus.pending => ('Em andamento', c.surface2, c.textMuted),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.x1),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: c.border)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(fmtDayMonthTime(p.createdAt), style: mono(context, size: 14, weight: FontWeight.w600)),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (p.feeCents != null)
+                      Text.rich(
+                        TextSpan(
+                          style: TextStyle(fontSize: 12, color: c.textMuted),
+                          children: [
+                            const TextSpan(text: 'taxa '),
+                            TextSpan(text: FinanceText.money(p.feeCents!), style: monoInherit),
+                          ],
+                        ),
+                      ),
+                    if (p.receiptUrl != null) FinLink('comprovante', onPressed: () => openHttps(p.receiptUrl)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              FinMoney(p.amountCents, size: 14),
+              const SizedBox(height: 4),
+              FinPill(label, bg: bg, fg: fg),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Caixa de marcar com o texto ao lado; a linha toda é tocável.
+class FinCheck extends StatelessWidget {
+  const FinCheck({super.key, required this.value, required this.text, required this.onChanged});
+  final bool value;
+  final String text;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      onTap: () => onChanged(!value),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 24,
+            height: kMinTouch,
+            child: Checkbox(
+              value: value,
+              activeColor: context.colors.accent,
+              onChanged: (v) => onChanged(v ?? false),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              child: Text(text, style: TextStyle(fontSize: 14, color: context.colors.text, height: 1.4)),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// `.fin-link`: botão de texto (Ver todas, Editar texto).
@@ -437,6 +544,24 @@ class SheetOutcome {
 Future<bool> openHttps(String? url) =>
     Uri.tryParse(url ?? '')?.scheme == 'https' ? openExternal(url) : Future.value(false);
 
+/// Rótulo à esquerda e valor encostado à direita; se não couberem juntos, o valor desce.
+class FinBetween extends StatelessWidget {
+  const FinBetween(this.label, this.value, {super.key});
+  final Widget label, value;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      runAlignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpace.x1,
+      children: [label, value],
+    ),
+  );
+}
+
 /// Linha chave–valor do `.fin-box` (`.fin-kv`).
 class FinKv extends StatelessWidget {
   const FinKv(this.label, this.value, {super.key, this.strong = false, this.valueMono = true});
@@ -449,26 +574,17 @@ class FinKv extends StatelessWidget {
     final weight = strong ? FontWeight.w700 : FontWeight.w400;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 14, fontWeight: weight, color: strong ? c.text : c.textMuted),
-            ),
-          ),
-          const SizedBox(width: AppSpace.x1),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              style: valueMono
-                  ? mono(context, size: 14, weight: weight)
-                  : TextStyle(fontSize: 14, fontWeight: weight, color: c.text),
-            ),
-          ),
-        ],
+      child: FinBetween(
+        Text(
+          label,
+          style: TextStyle(fontSize: 14, fontWeight: weight, color: strong ? c.text : c.textMuted),
+        ),
+        Text(
+          value,
+          style: valueMono
+              ? mono(context, size: 14, weight: weight)
+              : TextStyle(fontSize: 14, fontWeight: weight, color: c.text),
+        ),
       ),
     );
   }

@@ -9,6 +9,7 @@ import '../buttons.dart';
 import '../confirmation.dart';
 import '../form.dart';
 import '../surfaces.dart';
+import 'charge_payments.dart';
 import 'finance_ui.dart';
 
 /// `FinanceChargeDetail.razor`: detalhe da cobrança (o "⋯"): dados, histórico e as ações que
@@ -31,7 +32,22 @@ class _FinanceChargeDetailViewState extends State<FinanceChargeDetailView> {
   bool _busy = false;
   String? _error;
 
+  List<ProfessionalPayment> _payments = const [];
+
   Charge get _c => widget.detail.charge;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_c.mode == FinanceMode.clutch) _loadPayments();
+  }
+
+  /// Cancelado é o aluno trocando de forma: não interessa ao profissional.
+  Future<void> _loadPayments() async {
+    final list = (await widget.api.chargePayments(_c.id)).value;
+    if (!mounted || list == null) return;
+    setState(() => _payments = [for (final p in list) if (p.status != ChargePaymentStatus.canceled) p]);
+  }
 
   @override
   void dispose() {
@@ -106,13 +122,19 @@ class _FinanceChargeDetailViewState extends State<FinanceChargeDetailView> {
                 'Valor pago',
                 '${FinanceText.money(c.paidCents ?? c.netCents)}${c.paidWithCharges ? ' (com encargos)' : ''}',
               ),
-              if (c.paidByClutch && c.professionalShareCents != null)
+              if (c.paidByClutch && _payments.isEmpty && c.professionalShareCents != null)
                 FinKv('Sua parte (no saldo)', FinanceText.money(c.professionalShareCents!), strong: true),
             ],
             FinKv('Como paga', FinanceText.howPays(c.mode, c.method), valueMono: false),
           ],
         ),
       ),
+      if (_payments.isNotEmpty)
+        ChargePaymentsView(
+          api: widget.api,
+          payments: _payments,
+          onRefunded: (m) => Navigator.pop(context, SheetOutcome(message: m)),
+        ),
       if (widget.detail.events.isNotEmpty) FinHistory(widget.detail.events),
       if (_mode == 'vencimento') ...[
         FinDateField(label: 'Novo vencimento', value: _due, onChanged: (d) => setState(() => _due = d)),
@@ -126,9 +148,11 @@ class _FinanceChargeDetailViewState extends State<FinanceChargeDetailView> {
         AppButton.primary(label: 'Salvar', onPressed: _busy ? null : _saveDiscount),
       ],
       if (_error != null) AlertBox(_error!),
-      if (c.isPaid && c.paidByClutch)
+      if (c.isPaid && _payments.isNotEmpty)
+        const SizedBox.shrink()
+      else if (c.isPaid && c.paidByClutch)
         const FinNote(
-          'Pago pelo PIX do Clutch: o valor já foi dividido e a baixa não se desfaz aqui. '
+          'Pago pelo app: o valor já foi dividido e a baixa não se desfaz aqui. '
           'Se precisar devolver, fale com o suporte.',
         )
       else if (c.isPaid)

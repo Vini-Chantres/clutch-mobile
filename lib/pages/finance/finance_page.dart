@@ -19,6 +19,7 @@ import '../../widgets/finance/finance_ui.dart';
 import '../../widgets/finance/new_charge.dart';
 import '../../widgets/finance/pay_sheet.dart';
 import '../../widgets/finance/plans_view.dart';
+import '../../widgets/finance/receiver_account_view.dart';
 import '../../widgets/finance/receiver_view.dart';
 import '../../widgets/finance/regua_view.dart';
 import '../../widgets/finance/summary_view.dart';
@@ -75,8 +76,13 @@ class _FinancePageState extends State<FinancePage> {
   List<FinanceStudent> _students = const [];
   Set<String> _selected = {};
 
-  /// Recebe pelo Clutch: libera "Pelo Clutch" nos planos e nas cobranças.
-  bool get _clutchActive => _receiver?.active == true;
+  ReceiverAccount? _account;
+
+  /// A conta no Asaas já está liberada no ambiente ou esta pessoa já tem cadastro nela.
+  bool get _usesAsaas => _account != null && (_account!.available || _account!.status != null);
+
+  /// Recebe pelo app: libera "Pelo app" nos planos e nas cobranças.
+  bool get _clutchActive => _receiver?.active == true || _account?.readyToCharge == true;
 
   String? get _professionalName => context.read<AuthState>().currentUser?.username;
 
@@ -109,8 +115,9 @@ class _FinancePageState extends State<FinancePage> {
     final subs = _api.subscriptions();
     final settings = _api.settings();
     final receiver = _api.receiver();
+    final account = _api.receiverAccount();
     final s = await summary, ch = await charges, p = await plans, sb = await subs, st = await settings;
-    final r = await receiver;
+    final r = await receiver, ac = await account;
     if (!mounted) return;
     setState(() {
       _error = [s.error, ch.error, p.error, sb.error, st.error].nonNulls.firstOrNull;
@@ -121,6 +128,7 @@ class _FinancePageState extends State<FinancePage> {
       _settings = st.value ?? _settings;
       // Sem o recebedor (gateway fora do ar), o resto do financeiro segue funcionando.
       _receiver = r.value ?? _receiver;
+      _account = ac.value ?? _account;
       if (_summary != null) _today = _summary!.today;
     });
     await _backToLastPage();
@@ -317,7 +325,7 @@ class _FinancePageState extends State<FinancePage> {
     FinanceTab.charges => ('Cobranças', 'Mensalidades e avulsos de todos os alunos'),
     FinanceTab.plans => ('Planos e assinaturas', 'O que você vende e quem assina cada plano'),
     FinanceTab.regua => ('Régua de cobrança', 'O que sai sozinho antes e depois do vencimento'),
-    FinanceTab.receive => ('Receber pelo Clutch', 'PIX no app, baixa automática e saque para a sua conta'),
+    FinanceTab.receive => ('Receber pelo app', 'Pagamento no app, baixa automática e saque para o seu banco'),
     FinanceTab.summary => ('Resumo', 'Atualizado hoje, ${FinanceText.day(_today)}'),
   };
 
@@ -427,16 +435,30 @@ class _FinancePageState extends State<FinancePage> {
       onChanged: _reload,
       onMessage: _message,
     ),
-    FinanceTab.receive =>
-      _receiver == null
-          ? const SizedBox.shrink()
-          : FinanceReceiverView(
-              api: _api,
-              receiver: _receiver!,
-              professionalName: _professionalName,
-              onChanged: (r) => setState(() => _receiver = r),
-              onMessage: _message,
-            ),
+    FinanceTab.receive => finColumn([
+      if (_usesAsaas)
+        ReceiverAccountView(
+          api: _api,
+          account: _account!,
+          professionalName: _professionalName,
+          onChanged: (a) => setState(() => _account = a),
+          onMessage: _message,
+        ),
+      // Quem já recebia antes da conta no Asaas continua vendo e sacando o saldo antigo.
+      if (_usesAsaas && _receiver?.active == true)
+        Text(
+          'Saldo anterior',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: context.colors.text),
+        ),
+      if (_receiver != null && (!_usesAsaas || _receiver!.active))
+        FinanceReceiverView(
+          api: _api,
+          receiver: _receiver!,
+          professionalName: _professionalName,
+          onChanged: (r) => setState(() => _receiver = r),
+          onMessage: _message,
+        ),
+    ]),
     FinanceTab.regua =>
       _settings == null
           ? const SizedBox.shrink()

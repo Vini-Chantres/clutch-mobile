@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/finance_api.dart';
-import '../../app/format.dart';
 import '../../finance/finance_models.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
@@ -93,7 +92,7 @@ class _FinanceReceiverViewState extends State<FinanceReceiverView> {
     if (!result.isSuccess) return;
     widget.onChanged(result.value!);
     widget.onMessage(
-      'Recebimento pelo Clutch ativado. Agora dá para escolher "Pelo Clutch" nos planos e nas cobranças.',
+      'Recebimento ativado. Agora dá para escolher "Pelo app" nos planos e nas cobranças.',
     );
   }
 
@@ -147,7 +146,7 @@ class _FinanceReceiverViewState extends State<FinanceReceiverView> {
   Widget build(BuildContext context) {
     if (!_r.available && !_r.active) {
       return const FinCard(
-        title: 'Receber pelo Clutch',
+        title: 'Receber pelo app',
         children: [FinNote('Ainda não está liberado. Enquanto isso, cobre por fora e dê baixa em Recebi.')],
       );
     }
@@ -286,61 +285,10 @@ class _FinanceReceiverViewState extends State<FinanceReceiverView> {
       FinCard(
         title: 'Saques',
         children: [
-          if (_r.payouts.isEmpty) const FinNote('Nenhum saque ainda.') else for (final p in _r.payouts) _payout(p),
+          if (_r.payouts.isEmpty) const FinNote('Nenhum saque ainda.') else for (final p in _r.payouts) FinPayoutRow(p),
         ],
       ),
     ]);
-  }
-
-  Widget _payout(FinancePayout p) {
-    final c = context.colors;
-    final (label, bg, fg) = switch (p.status) {
-      FinancePayoutStatus.completed => ('Concluído', c.successBg, c.successText),
-      FinancePayoutStatus.failed => ('Falhou', c.dangerBg, c.dangerText),
-      FinancePayoutStatus.pending => ('Em andamento', c.surface2, c.textMuted),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpace.x1),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: c.border)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(fmtDayMonthTime(p.createdAt), style: mono(context, size: 14, weight: FontWeight.w600)),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (p.feeCents != null)
-                      Text.rich(
-                        TextSpan(
-                          style: TextStyle(fontSize: 12, color: c.textMuted),
-                          children: [
-                            const TextSpan(text: 'taxa '),
-                            TextSpan(text: FinanceText.money(p.feeCents!), style: monoInherit),
-                          ],
-                        ),
-                      ),
-                    if (p.receiptUrl != null) FinLink('comprovante', onPressed: () => openHttps(p.receiptUrl)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              FinMoney(p.amountCents, size: 14),
-              const SizedBox(height: 4),
-              FinPill(label, bg: bg, fg: fg),
-            ],
-          ),
-        ],
-      ),
-    );
   }
 }
 

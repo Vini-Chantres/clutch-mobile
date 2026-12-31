@@ -5,9 +5,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/finance/asaas_seal.dart';
 import 'legal_content.g.dart';
 
-enum LegalKind { h1, version, h2, p, item }
+enum LegalKind { h1, version, h2, p, item, seal }
 
 /// Um bloco do texto legal gerado do APP por `tool/gen_legal.py`.
 class LegalBlock {
@@ -22,6 +23,10 @@ class LegalBlock {
         depth = 0;
   const LegalBlock.p(this.text)
       : kind = LegalKind.p,
+        depth = 0;
+  /// `<AsaasSeal>`: identifica quem presta o serviço financeiro.
+  const LegalBlock.seal(this.text)
+      : kind = LegalKind.seal,
         depth = 0;
   const LegalBlock.item(this.text, {required this.depth}) : kind = LegalKind.item;
 
@@ -66,6 +71,8 @@ class LegalDocument extends StatelessWidget {
         case LegalKind.p:
           if (previous == LegalKind.p || previous == LegalKind.item) children.add(const SizedBox(height: AppSpace.x2));
           children.add(Text.rich(parseInline(context, b.text, body)));
+        case LegalKind.seal:
+          children.add(Padding(padding: const EdgeInsets.only(top: AppSpace.x2), child: AsaasSeal(b.text)));
         case LegalKind.item:
           if (previous == LegalKind.item) children.add(const SizedBox(height: AppSpace.x1));
           if (previous == LegalKind.p) children.add(const SizedBox(height: AppSpace.x2));

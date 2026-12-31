@@ -17,7 +17,7 @@ import '../system_pages.dart';
 import 'billing_widgets.dart';
 import 'clients_over_base.dart';
 
-/// `/planos`. Diferente do site, que cobra pela AbacatePay, aqui a compra é a da loja do
+/// `/planos`. Diferente do site, que cobra pelo Asaas, aqui a compra é a da loja do
 /// aparelho: Apple e Google exigem o sistema delas para assinatura vendida dentro do app.
 /// Dentro de "Minha assinatura" (aluno) entra [embedded]: sem título e sem o aviso
 /// "Ver minha assinatura".

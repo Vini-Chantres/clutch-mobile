@@ -5,7 +5,7 @@ import 'legal_block.dart';
 
 const kTermsBlocks = <LegalBlock>[
   LegalBlock.h1('Termos de Uso'),
-  LegalBlock.version('Vigente desde `26 de dezembro de 2026` · versão `2026-12-26`'),
+  LegalBlock.version('Vigente desde `2 de janeiro de 2027` · versão `2027-01-02`'),
   LegalBlock.p('Estes termos regem o uso do CLUTCH, operado por **DOKIMOS TECNOLOGIA LTDA**, CNPJ `70.637.980/0001-13`. Ao criar uma conta, você declara que leu e aceita estes termos e a {Política de Privacidade|privacidade}.'),
   LegalBlock.h2('1. O que é o CLUTCH'),
   LegalBlock.p('O CLUTCH é uma plataforma que conecta alunos, personal trainers, nutricionistas e academias para montar treinos, registrar a execução, fazer avaliações, acompanhar a evolução e organizar a agenda. O CLUTCH é uma ferramenta: ele não presta serviço de educação física, nutrição ou medicina, e não substitui consulta nem avaliação de um profissional de saúde.'),
@@ -25,7 +25,7 @@ const kTermsBlocks = <LegalBlock>[
   LegalBlock.p('Ao aceitar o vínculo com um profissional ou academia, você autoriza que ele veja seus treinos, atividades com percurso, avaliações, medidas e dieta. Qualquer lado pode encerrar o vínculo; depois disso, o acesso termina.'),
   LegalBlock.h2('6. Planos e pagamentos'),
   LegalBlock.item('Alguns recursos exigem assinatura paga. Preço, ciclo de cobrança e recursos de cada plano aparecem na tela de Planos antes da contratação.', depth: 1),
-  LegalBlock.item('Na assinatura feita pelo site, o pagamento é processado pela AbacatePay. Na assinatura feita pelo app, a cobrança é da Google Play ou da App Store, na sua conta da loja e pelas regras dela.', depth: 1),
+  LegalBlock.item('Na assinatura feita pelo site, o pagamento é processado pelo Asaas. Quem já assinava pela AbacatePay continua nela até cancelar. Na assinatura feita pelo app, a cobrança é da Google Play ou da App Store, na sua conta da loja e pelas regras dela.', depth: 1),
   LegalBlock.item('A assinatura renova ao fim de cada ciclo, pelo preço vigente, até ser cancelada.', depth: 1),
   LegalBlock.item('Você pode cancelar a qualquer momento: em Minha assinatura, se assinou pelo site, ou nas assinaturas da Google Play ou da App Store, se assinou pelo app. O cancelamento interrompe as próximas cobranças, e o acesso continua até o fim do período já pago. Apagar o app do celular não cancela a assinatura.', depth: 1),
   LegalBlock.item('Na primeira contratação, você pode desistir em até 7 dias e receber o valor pago de volta, como garante o Código de Defesa do Consumidor (art. 49). Para isso, escreva para {contato@clutch.app.br|mailto:contato@clutch.app.br}. Se assinou pelo app, peça o reembolso à loja, que fez a cobrança; se precisar de ajuda, fale com a gente.', depth: 1),
@@ -53,7 +53,7 @@ const kTermsBlocks = <LegalBlock>[
 
 const kPrivacyBlocks = <LegalBlock>[
   LegalBlock.h1('Política de Privacidade'),
-  LegalBlock.version('Vigente desde `26 de dezembro de 2026` · versão `2026-12-26`'),
+  LegalBlock.version('Vigente desde `2 de janeiro de 2027` · versão `2027-01-02`'),
   LegalBlock.p('Esta política explica quais dados pessoais o CLUTCH trata, por que, com quem eles são compartilhados e como você exerce seus direitos, conforme a Lei Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD).'),
   LegalBlock.h2('1. Quem é o controlador'),
   LegalBlock.p('O CLUTCH é operado por **DOKIMOS TECNOLOGIA LTDA**, CNPJ `70.637.980/0001-13`, com sede em Rua Wilson Pedro Speridião, 270 - Bauru/SP (“CLUTCH”, “nós”). Encarregado pelo tratamento de dados (DPO): DOKIMOS TECNOLOGIA LTDA — {contato@clutch.app.br|mailto:contato@clutch.app.br}.'),
@@ -65,7 +65,7 @@ const kPrivacyBlocks = <LegalBlock>[
   LegalBlock.item('**Localização:** só quando você grava uma corrida ou pedalada com o GPS ligado (ver item 4).', depth: 1),
   LegalBlock.item('**Atividades de relógios e do celular:** só se você conectar um relógio, o Health Connect ou o Apple Saúde, ou enviar um arquivo de atividade (ver item 5).', depth: 1),
   LegalBlock.item('**Dados de saúde** (ver item 3): avaliação física, medidas e dobras, histórico clínico, autoavaliação, fotos corporais, check-ins, dieta, refeições registradas, frequência cardíaca das atividades e as respostas do questionário do plano com IA.', depth: 1),
-  LegalBlock.item('**Pagamentos:** plano, situação da assinatura e histórico de cobranças. Os dados do cartão e do PIX são digitados no ambiente do processador de pagamento e não passam pelo CLUTCH. Na assinatura feita pelo app, o pagamento é da Google Play ou da App Store: recebemos só o identificador da compra, o plano e a situação dela.', depth: 1),
+  LegalBlock.item('**Pagamentos:** plano, situação da assinatura e histórico de cobranças. Os dados do cartão e do PIX são digitados no ambiente do processador de pagamento e não passam pelo CLUTCH. Na assinatura no cartão feita pelo site, a página do Asaas também pede nome, e-mail, CPF ou CNPJ, celular e endereço. Na assinatura feita pelo app, o pagamento é da Google Play ou da App Store: recebemos só o identificador da compra, o plano e a situação dela.', depth: 1),
   LegalBlock.item('**Recebimento de profissionais:** quem ativa o recebimento pelo CLUTCH informa nome do titular, CPF ou CNPJ e chave PIX. Guardamos também as cobranças feitas aos alunos e os saques.', depth: 1),
   LegalBlock.item('**Dados técnicos:** endereço IP, data e hora de acesso, nome do dispositivo nas sessões e registros de erro, usados para segurança e para manter o serviço funcionando.', depth: 1),
   LegalBlock.h2('3. Dados de saúde'),
@@ -96,7 +96,8 @@ const kPrivacyBlocks = <LegalBlock>[
   LegalBlock.item('Amazon Web Services — servidores, banco de dados e armazenamento de arquivos e fotos;', depth: 2),
   LegalBlock.item('HostGator e Cloudflare — hospedagem e entrega do site;', depth: 2),
   LegalBlock.item('Resend — envio de e-mails;', depth: 2),
-  LegalBlock.item('AbacatePay — processamento de pagamentos por cartão e PIX, e do recebimento de profissionais (nome, CPF ou CNPJ e chave PIX);', depth: 2),
+  LegalBlock.item('Asaas — pagamento da assinatura feita pelo site, por cartão e PIX. É instituição de pagamento autorizada pelo Banco Central e também responde por esses dados, para cumprir as regras de identificação e prevenção a fraudes;', depth: 2),
+  LegalBlock.item('AbacatePay — assinaturas do site iniciadas por ela e recebimento de profissionais (nome, CPF ou CNPJ e chave PIX);', depth: 2),
   LegalBlock.item('Anthropic — geração do plano com IA, só se você autorizar (ver item 6);', depth: 2),
   LegalBlock.item('Google e Microsoft — somente se você escolher entrar com a conta deles;', depth: 2),
   LegalBlock.item('Google Play e App Store — cobrança da assinatura feita pelo app;', depth: 2),

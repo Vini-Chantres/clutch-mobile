@@ -112,7 +112,7 @@ Sem esses arquivos os links continuam abrindo o site, como hoje.
 
 ## Compra dentro do app
 
-O app vende a assinatura pela loja do aparelho (menu Assinatura); o site segue com a AbacatePay.
+O app vende a assinatura pela loja do aparelho (menu Assinatura); o site cobra pelo Asaas.
 As regras estão em `docs/payments.md` da API. A compra só aparece quando a API tem as chaves da loja
 **e** os produtos estão ativos nela.
 
